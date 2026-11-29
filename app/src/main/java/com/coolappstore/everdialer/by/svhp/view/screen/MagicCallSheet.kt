@@ -11,9 +11,18 @@
  *
  * The Magic Call option sheet. Deliberately NOT the "Fake Call" sheet:
  * this one starts an instant OUTGOING simulated call (no schedule, no
- * Telecom), while FakeCallAddSheet schedules an INCOMING one. The sheet
- * only closes via Cancel (or after picking an option) — tapping outside
- * does not dismiss it, so a real call can never be placed by accident.
+ * Telecom), while FakeCallAddSheet schedules an INCOMING one.
+ *
+ * v14.2.1 dismiss fix (Sam's order — the freeze): Back and outside-tap
+ * now dismiss the sheet properly via onDismissRequest = onDismiss, the
+ * same pattern every other sheet in the app uses (CallActivity's
+ * AddPersonSheet, DialPadScreen). The old code passed a no-op
+ * onDismissRequest, so a Back press hid the sheet internally but the
+ * parent state was never cleared — the sheet's Dialog window stayed
+ * mounted on top of the app, invisible, swallowing every touch
+ * (including Back), and the Magic button could never open it again.
+ * Dismissing the sheet places no call — only tapping a row starts
+ * anything — so dismiss-on-back/scrim is safe here.
  */
 
 package com.coolappstore.everdialer.by.svhp.view.screen
@@ -39,7 +48,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.AutoFixHigh
-import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.Casino
 import androidx.compose.material.icons.filled.Timer
@@ -49,6 +57,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -137,12 +146,14 @@ fun MagicCallSheet(
         onStartMagicCall(target, duration)
     }
 
+    // v14.2.1 (Sam's order): Smart Random is FIRST, and the 2 Minute option
+    // is removed entirely — no "2 Minute Magic Call" row any more.
     val rows = listOf(
         MagicSheetRow(
-            MagicCallOption.TWO_MINUTE,
-            "2 Minute Magic Call",
-            "Fixed 120 seconds, ends automatically",
-            Icons.Default.Bolt,
+            MagicCallOption.SMART_RANDOM,
+            "Smart Random",
+            "Mixes short, medium and long calls so no pattern shows",
+            Icons.Default.Casino,
             highlighted = true
         ),
         MagicSheetRow(
@@ -174,18 +185,19 @@ fun MagicCallSheet(
             "1 Min 30 Sec Call",
             "Random duration between 61 and 89 seconds",
             Icons.Default.Timer
-        ),
-        MagicSheetRow(
-            MagicCallOption.SMART_RANDOM,
-            "Smart Random",
-            "Mixes short, medium and long calls so no pattern shows",
-            Icons.Default.Casino
         )
     )
 
-    // Outside tap / back does not dismiss — only Cancel (or a pick) closes it.
+    // v14.2.1 freeze fix: Back / outside-tap MUST dismiss the sheet and
+    // clear the parent state (onDismiss), so the sheet's Dialog window is
+    // removed from the composition. The old no-op onDismissRequest left a
+    // hidden Dialog mounted on top of the app that swallowed every touch,
+    // including Back, and made the Magic button dead on the next tap.
+    // skipPartiallyExpanded matches every other sheet in the app.
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(
-        onDismissRequest = { /* ignored on purpose — see file header */ },
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
     ) {
         Column(

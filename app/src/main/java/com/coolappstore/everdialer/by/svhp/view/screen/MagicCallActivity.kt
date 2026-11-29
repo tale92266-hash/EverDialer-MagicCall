@@ -33,8 +33,13 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.addCallback
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -43,15 +48,16 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Backspace
 import androidx.compose.material.icons.filled.CallEnd
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Dialpad
 import androidx.compose.material.icons.filled.FiberManualRecord
 import androidx.compose.material.icons.filled.Mic
@@ -64,7 +70,9 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.ui.draw.scale
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -440,10 +448,17 @@ private fun MagicCallScreenContent(
         else -> "Magic Call (Outgoing)"
     }
 
-    Column(
+    // v14.2.1: the screen is a Box so the DTMF keypad can be a bottom
+    // OVERLAY (same as the real CallActivity) instead of an inline grid
+    // that pushed the controls off-screen and clipped the * 0 # row.
+    Box(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.surface)
+    ) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
             .padding(horizontal = 24.dp, vertical = 32.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
@@ -505,46 +520,6 @@ private fun MagicCallScreenContent(
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Spacer(modifier = Modifier.weight(1f))
-
-        if (keypadVisible) {
-            if (current.dtmfDigits.isNotEmpty()) {
-                Text(
-                    text = current.dtmfDigits,
-                    style = MaterialTheme.typography.headlineSmall,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-            }
-            LazyVerticalGrid(
-                columns = GridCells.Fixed(3),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(240.dp)
-            ) {
-                items(listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "*", "0", "#")) { digit ->
-                    Box(
-                        modifier = Modifier
-                            .size(64.dp)
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                            .clickable {
-                                MagicCallSession.appendDtmf(digit)
-                                try {
-                                    DialpadTonePlayer.play(context, digit, DialpadToneStyle.STANDARD)
-                                } catch (_: Exception) {
-                                }
-                            },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(text = digit, fontSize = 24.sp, fontWeight = FontWeight.Medium)
-                    }
-                }
-            }
-            Spacer(modifier = Modifier.height(16.dp))
-        }
 
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -616,5 +591,163 @@ private fun MagicCallScreenContent(
             style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
+    }
+
+        // ── Dialpad overlay — last child of the Box, never shifts the
+        // main layout, exactly like the real CallActivity: dimmed scrim,
+        // bottom sheet with drag handle, "Dialpad" title + Close, DTMF
+        // digits above the grid, 4 full rows + a backspace row. The old
+        // inline grid was 240dp tall for 292dp of keys, so the * 0 # row
+        // was clipped — the overlay grid sizes itself, so it cannot clip.
+        // Keypad starts CLOSED (keypadVisible = false), same as the real
+        // screen's showDialpad = false; the Keypad button toggles it.
+        if (keypadVisible) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.55f)),
+                contentAlignment = Alignment.BottomCenter
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .navigationBarsPadding()
+                ) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        Box(
+                            modifier = Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 4.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Surface(
+                                shape = RoundedCornerShape(3.dp),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f),
+                                modifier = Modifier.size(width = 36.dp, height = 4.dp)
+                            ) {}
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text("Dialpad", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                            IconButton(onClick = { keypadVisible = false }) {
+                                Icon(Icons.Default.Close, contentDescription = "Close keypad")
+                            }
+                        }
+                        if (current.dtmfDigits.isNotEmpty()) {
+                            Text(
+                                text = current.dtmfDigits,
+                                style = MaterialTheme.typography.headlineMedium,
+                                fontWeight = FontWeight.Light,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 4.dp),
+                                textAlign = TextAlign.Center
+                            )
+                        }
+                        MagicCallDialPad(
+                            onDigit = { digit ->
+                                MagicCallSession.appendDtmf(digit)
+                                try {
+                                    DialpadTonePlayer.play(context, digit, DialpadToneStyle.STANDARD)
+                                } catch (_: Exception) {
+                                }
+                            },
+                            onBackspace = { MagicCallSession.dropLastDtmf() },
+                            onLongBackspace = { MagicCallSession.clearDtmf() }
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * DTMF keypad for a Magic Call — mirrors the real CallActivity's
+ * InCallDialPad (private there, so replicated here with the same
+ * sizing): 4 rows of 58dp keys with letter sub-labels, plus a
+ * centred backspace row (tap = delete one, long-press = clear all).
+ */
+@Composable
+private fun MagicCallDialPad(
+    onDigit: (String) -> Unit,
+    onBackspace: () -> Unit,
+    onLongBackspace: () -> Unit
+) {
+    val keys = listOf(
+        listOf("1" to "", "2" to "ABC", "3" to "DEF"),
+        listOf("4" to "GHI", "5" to "JKL", "6" to "MNO"),
+        listOf("7" to "PQRS", "8" to "TUV", "9" to "WXYZ"),
+        listOf("*" to "", "0" to "+", "#" to "")
+    )
+
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        keys.forEach { row ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                row.forEach { (digit, letters) ->
+                    val interaction = remember { MutableInteractionSource() }
+                    val isPressed by interaction.collectIsPressedAsState()
+                    val keyRadius by animateDpAsState(
+                        if (isPressed) 14.dp else 22.dp,
+                        spring(stiffness = androidx.compose.animation.core.Spring.StiffnessMedium),
+                        label = "magicKeyR"
+                    )
+                    Surface(
+                        onClick = { onDigit(digit) },
+                        shape = RoundedCornerShape(keyRadius),
+                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        modifier = Modifier.weight(1f).height(58.dp).scale(if (isPressed) 0.92f else 1f),
+                        interactionSource = interaction
+                    ) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
+                        ) {
+                            Text(digit, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Medium)
+                            if (letters.isNotEmpty()) {
+                                Text(
+                                    letters,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    fontSize = 9.sp
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Backspace row (tap = delete one digit, long-press = clear all).
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+            horizontalArrangement = Arrangement.Center
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth(0.5f)
+                    .height(56.dp)
+                    .clip(RoundedCornerShape(22.dp))
+                    .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                    .combinedClickable(
+                        onClick = onBackspace,
+                        onLongClick = onLongBackspace
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(Icons.Default.Backspace, contentDescription = "Backspace", modifier = Modifier.size(22.dp))
+            }
+        }
+
+        Spacer(Modifier.height(8.dp))
     }
 }

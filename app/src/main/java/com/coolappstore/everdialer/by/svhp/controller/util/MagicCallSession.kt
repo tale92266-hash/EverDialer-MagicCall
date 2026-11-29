@@ -94,6 +94,8 @@ object MagicCallSession {
 
     fun appendDtmf(digit: String) = update { it.copy(dtmfDigits = (it.dtmfDigits + digit).takeLast(24)) }
 
+    fun dropLastDtmf() = update { it.copy(dtmfDigits = it.dtmfDigits.dropLast(1)) }
+
     fun clearDtmf() = update { it.copy(dtmfDigits = "") }
 
     /** Marks the call ended. [completed] = ran the full chosen duration. */

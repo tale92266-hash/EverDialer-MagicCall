@@ -1566,7 +1566,8 @@ fun DialPadContent(
                 ) {
                     DialpadNumberDisplay(
                         number = number,
-                        fontSize = 28,
+                        // v14.2.1 (Sam's order): dialed text clearly bigger.
+                        fontSize = 32,
                         cursorPosition = cursorPosition,
                         onCursorPositionChange = { cursorPosition = it },
                         hasCustomBg = hasCustomBg,
@@ -2557,7 +2558,8 @@ fun DialPadContent(
                         ) {
                             DialpadNumberDisplay(
                                 number = number,
-                                fontSize = (34 * scaleFactor).coerceIn(24f, 38f).toInt(),
+                                // v14.2.1 (Sam's order): dialed text clearly bigger.
+                                fontSize = (40 * scaleFactor).coerceIn(28f, 44f).toInt(),
                                 cursorPosition = cursorPosition,
                                 onCursorPositionChange = { cursorPosition = it },
                                 onLongPress = {
@@ -3617,7 +3619,11 @@ private fun DialpadNumberDisplay(
         val progressiveFactor = when {
             step == 0 -> 1.0f
             step <= 7 -> 1.0f - (step * 0.06f)
-            else -> (0.58f - (step - 7) * 0.025f).coerceAtLeast(0.35f)
+            // v14.2.1 (Sam's order): long numbers shrank too far (21 chars
+            // fell to ~0.38x, which is why the dialed text looked tiny) —
+            // the floor is raised so long numbers stay clearly readable;
+            // maxSafeFontSize still caps by width, so nothing overflows.
+            else -> (0.68f - (step - 7) * 0.02f).coerceAtLeast(0.45f)
         }
 
         // Stable list of (uniqueId, char) — each insertion gets a fresh monotonic id
@@ -3899,6 +3905,11 @@ private fun BackspaceActionButton(
     val hasContent = number.isNotEmpty()
     val alpha by animateFloatAsState(if (hasContent) 1f else 0f, animationSpec = tween(120), label = "BackspaceAlpha")
     val scale by animateFloatAsState(if (hasContent) 1f else 0.7f, animationSpec = tween(120), label = "BackspaceScale")
+    // v14.2.1 (Sam's order): long-press must clear all digits behind the
+    // cursor. The clear-all wiring (onLongClick -> onClear -> replaceNumber(""))
+    // already existed at both call sites — the long-press now also shows a
+    // "Cleared" toast, so it is immediately visible on-device that it fired.
+    val context = LocalContext.current
     Box(
         modifier = Modifier
             .size(size)
@@ -3906,7 +3917,12 @@ private fun BackspaceActionButton(
         contentAlignment = Alignment.Center
     ) {
         DialerActionExpressive(
-            onLongClick = { if (hasContent) onClear() },
+            onLongClick = {
+                if (hasContent) {
+                    onClear()
+                    Toast.makeText(context, "Cleared", Toast.LENGTH_SHORT).show()
+                }
+            },
             onClick = { if (hasContent) onBackspace() },
             icon = Icons.Default.Backspace,
             contentDescription = "Backspace",

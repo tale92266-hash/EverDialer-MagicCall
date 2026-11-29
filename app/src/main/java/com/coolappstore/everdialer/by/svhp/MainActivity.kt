@@ -96,7 +96,6 @@ import com.coolappstore.everdialer.by.svhp.view.screen.MagicCallActivity
 import com.coolappstore.everdialer.by.svhp.controller.util.MagicCallPhase
 import com.coolappstore.everdialer.by.svhp.controller.util.MagicCallSession
 import com.coolappstore.everdialer.by.svhp.view.components.Android14WelcomeDialog
-import com.coolappstore.everdialer.by.svhp.view.components.TelegramJoinDialog
 import com.coolappstore.everdialer.by.svhp.view.components.FullScreenIntentDialog
 import com.coolappstore.everdialer.by.svhp.view.components.BottomBar
 import com.coolappstore.everdialer.by.svhp.view.components.enterNotesTab
@@ -352,7 +351,6 @@ class MainActivity : FragmentActivity() {
 
                 // ── First Launch / Android 14 Welcome Dialog ─────────────────
                 var showWelcomeDialog by remember { mutableStateOf(false) }
-                var showTelegramDialog by remember { mutableStateOf(false) }
                 var showFullScreenIntentDialog by remember { mutableStateOf(false) }
                 LaunchedEffect(showPlayPermissionsPage) {
                     if (showPlayPermissionsPage) return@LaunchedEffect
@@ -363,11 +361,10 @@ class MainActivity : FragmentActivity() {
                         if (isFirstLaunch) {
                             prefs.setBoolean(PreferenceManager.KEY_FIRST_LAUNCH_DONE, true)
                         }
-                        if (!prefs.getBoolean(PreferenceManager.KEY_TELEGRAM_SHOWN, false)) {
-                            // Welcome already done but Telegram dialog not yet shown — show it
-                            kotlinx.coroutines.delay(800)
-                            showTelegramDialog = true
-                        } else if (needsFullScreenIntentPermission()) {
+                        // v14.2.1: Telegram join popup removed entirely (Sam's order) —
+                        // after welcome/first launch, go straight to the full-screen
+                        // intent permission check, with no Telegram dialog in between.
+                        if (needsFullScreenIntentPermission()) {
                             kotlinx.coroutines.delay(800)
                             showFullScreenIntentDialog = true
                         }
@@ -386,9 +383,8 @@ class MainActivity : FragmentActivity() {
                             prefs.setBoolean(PreferenceManager.KEY_FIRST_LAUNCH_DONE, true)
                             showWelcomeDialog = false
                             requestDefaultDialer()
-                            if (!prefs.getBoolean(PreferenceManager.KEY_TELEGRAM_SHOWN, false)) {
-                                showTelegramDialog = true
-                            } else if (needsFullScreenIntentPermission()) {
+                            // v14.2.1: Telegram join popup removed (Sam's order).
+                            if (needsFullScreenIntentPermission()) {
                                 showFullScreenIntentDialog = true
                             }
                         }
@@ -397,27 +393,8 @@ class MainActivity : FragmentActivity() {
 
                 // On subsequent launches, requestDefaultDialer is called in onCreate
 
-                // ── Telegram Support Dialog ─────────────────────────────────
-                if (showTelegramDialog) {
-                    TelegramJoinDialog(
-                        onJoin = {
-                            val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://t.me/EverlastingAndroidTweak"))
-                            startActivity(intent)
-                            prefs.setBoolean(PreferenceManager.KEY_TELEGRAM_SHOWN, true)
-                            showTelegramDialog = false
-                            if (needsFullScreenIntentPermission()) {
-                                showFullScreenIntentDialog = true
-                            }
-                        },
-                        onSkip = {
-                            prefs.setBoolean(PreferenceManager.KEY_TELEGRAM_SHOWN, true)
-                            showTelegramDialog = false
-                            if (needsFullScreenIntentPermission()) {
-                                showFullScreenIntentDialog = true
-                            }
-                        }
-                    )
-                }
+                // v14.2.1: Telegram join popup removed entirely (Sam's order) —
+                // no Telegram dialog is shown on launch any more.
 
                 // ── Full-Screen Intent Permission Dialog ─────────────────────
                 if (showFullScreenIntentDialog) {
@@ -564,7 +541,7 @@ class MainActivity : FragmentActivity() {
                     magicCallState?.phase != MagicCallPhase.ENDED
 
                 // ── Donate Popup Dialog (shows on update or 4th launch; if in call, waits until call ends) ──
-                if (AppFeatures.isDonationAvailable && showDonateDialog && !isCallActive && !showWelcomeDialog && !showTelegramDialog && !showFullScreenIntentDialog) {
+                if (AppFeatures.isDonationAvailable && showDonateDialog && !isCallActive && !showWelcomeDialog && !showFullScreenIntentDialog) {
                     com.coolappstore.everdialer.by.svhp.view.components.DonateDialog(
                         onDonate = {
                             prefs.setBoolean(PreferenceManager.KEY_DONATE_POPUP_SHOWN_INSTALL, true)
