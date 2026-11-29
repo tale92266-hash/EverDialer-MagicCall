@@ -54,7 +54,6 @@ import com.coolappstore.everdialer.by.svhp.controller.util.WHATSAPP_PACKAGES
 import com.coolappstore.everdialer.by.svhp.controller.util.isAnyPackageInstalled
 import com.coolappstore.everdialer.by.svhp.controller.util.isTelegramInstalled
 import com.coolappstore.everdialer.by.svhp.controller.util.isGoogleMeetInstalled
-import com.coolappstore.everdialer.by.svhp.controller.util.isTruecallerInstalled
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.coolappstore.everdialer.by.svhp.controller.util.BlockedNumbersManager
@@ -558,14 +557,6 @@ fun ContactListItem(
                 }
             }
             "call_chat_via" -> showCallChatViaPicker = true
-            "search_truecaller" -> {
-                if (numToCall.isNotBlank()) {
-                    val isLaunched = com.coolappstore.everdialer.by.svhp.controller.util.openTruecaller(context, numToCall)
-                    if (!isLaunched) {
-                        Toast.makeText(context, "Truecaller is not installed", Toast.LENGTH_SHORT).show()
-                    }
-                }
-            }
             "fake_call" -> showFakeCallSheet = true
             "magic_call" -> showMagicCallSheet = true
             "move_contact" -> showMoveDialog = true
@@ -670,8 +661,7 @@ fun ContactListItem(
             val hasWhatsApp = remember(context) { isAnyPackageInstalled(context, WHATSAPP_PACKAGES) }
             val hasTelegram = remember(context) { isTelegramInstalled(context) }
             val hasGoogleMeet = remember(context) { isGoogleMeetInstalled(context) }
-            val hasTruecaller = remember(context) { isTruecallerInstalled(context) }
-            val hasAnySocialApp = hasWhatsApp || hasTelegram || hasGoogleMeet || hasTruecaller
+            val hasAnySocialApp = hasWhatsApp || hasTelegram || hasGoogleMeet
 
             val contactContextMenuKeys = remember(settingsVer, hasNumber, fakeCallInContextMenu, magicCallInContextMenu, contact.isFavorite, hasAnySocialApp) {
                 com.coolappstore.everdialer.by.svhp.controller.util.ContextMenuPrefs.resolvedKeys(

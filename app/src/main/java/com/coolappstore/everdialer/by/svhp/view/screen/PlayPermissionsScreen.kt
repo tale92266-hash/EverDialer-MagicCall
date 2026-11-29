@@ -189,7 +189,7 @@ fun PlayPermissionsScreen(
             PermissionItemState(
                 icon = Icons.AutoMirrored.Outlined.Chat,
                 label = "Default SMS App",
-                description = "Sets Ever Dialer as your default messaging handler to send and receive text messages.",
+                description = "Sets SmartDialer Pro as your default messaging handler to send and receive text messages.",
                 granted = defaultSmsGranted,
                 onClick = { DefaultSmsManager.requestDefaultSms(defaultSmsLauncher, context) }
             ),
@@ -389,7 +389,7 @@ fun PlayPermissionsScreen(
                         )
                         Spacer(Modifier.height(4.dp))
                         Text(
-                            text = "Ever Dialer requires the following permissions to handle phone calls, contacts, floating heads, and messages.",
+                            text = "SmartDialer Pro requires the following permissions to handle phone calls, contacts, floating heads, and messages.",
                             style = MaterialTheme.typography.bodySmall,
                             color = onPrimaryCont.copy(alpha = 0.78f),
                             lineHeight = 16.sp

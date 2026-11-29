@@ -743,9 +743,6 @@ class PreferenceManager(context: Context) {
         setDefaultCallCategory("all")
     }
 
-    fun isNotifyUpdatesEnabled(): Boolean = getBoolean(KEY_NOTIFY_UPDATES_ENABLED, false)
-    fun getNotifyUpdatesValue(): Int = getInt(KEY_NOTIFY_UPDATES_VALUE, 6).coerceAtLeast(1)
-    fun getNotifyUpdatesUnit(): String = getString(KEY_NOTIFY_UPDATES_UNIT, "hours") ?: "hours"
 
 
 
@@ -1230,8 +1227,6 @@ class PreferenceManager(context: Context) {
         const val DIALPAD_BUTTON_STYLE_CIRCLE   = "circle"
         const val DIALPAD_BUTTON_STYLE_SQUIRCLE = "default"
         const val DIALPAD_BUTTON_STYLE_GRID     = "grid"
-        const val KEY_HIDE_RATE_AND_REVIEW  = "hide_rate_and_review"
-        const val KEY_RATE_REVIEW_HIDDEN_SECRET = "rate_review_hidden_secret"
         // Written by the bundled Ever Call Recorder module (:recorder) directly into this same
         // "rivo_prefs" file — see AppPreferences.isShowRecordingMenuBelowUpdatesEnabled().
         const val KEY_SHOW_RECORDING_MENU_BELOW_UPDATES = "show_recording_menu_below_updates"
@@ -1308,11 +1303,6 @@ class PreferenceManager(context: Context) {
         const val KEY_CALL_UI_SHOW_CALL_TIME = "call_ui_show_call_time"
         const val KEY_CALL_UI_SHOW_CONTACTS  = "call_ui_show_contacts"
         const val KEY_CALL_UI_SHOW_GROUPS    = "call_ui_show_groups"
-        const val KEY_AUTO_UPDATE_CHECK     = "auto_update_check"
-        const val KEY_NOTIFY_UPDATES_ENABLED = "notify_updates_enabled"
-        const val KEY_NOTIFY_UPDATES_VALUE   = "notify_updates_value"
-        const val KEY_NOTIFY_UPDATES_UNIT    = "notify_updates_unit"
-        const val KEY_LAST_NOTIFIED_UPDATE_VERSION = "last_notified_update_version"
         const val KEY_SCROLL_INDICATION     = "scroll_indication"
         const val KEY_PILL_NAV              = "pill_style_nav"
         const val KEY_SLIDE_TO_OPEN         = "slide_to_open"
@@ -1580,9 +1570,6 @@ class PreferenceManager(context: Context) {
         const val KEY_SCHEDULED_SMS                 = "scheduled_sms_list"
         const val KEY_SMS_FLOATING_BUBBLE           = "sms_floating_bubble"
 
-        const val KEY_APP_OPEN_COUNT                = "app_open_count"
-        const val KEY_LAST_APP_VERSION              = "last_app_version"
-        const val KEY_DONATE_POPUP_SHOWN_INSTALL    = "donate_popup_shown_install"
 
         const val KEY_FLOATING_CALL_POS_PORTRAIT_X  = "floating_call_pos_portrait_x"
         const val KEY_FLOATING_CALL_POS_PORTRAIT_Y  = "floating_call_pos_portrait_y"
@@ -1738,17 +1725,6 @@ class PreferenceManager(context: Context) {
 
         // Confirm placing a call
         const val KEY_CONFIRM_PLACING_CALL         = "confirm_placing_call"
-
-        // PC Connect & Bluetooth PC Sync
-        const val KEY_PC_SYNC_FAVOURITES           = "pc_sync_favourites"
-        const val KEY_PC_SYNC_CALL_LOGS            = "pc_sync_call_logs"
-        const val KEY_PC_SYNC_CONTACTS             = "pc_sync_contacts"
-        const val KEY_PC_SYNC_SMS                  = "pc_sync_sms"
-        const val KEY_PC_SYNC_NOTES                = "pc_sync_notes"
-        const val KEY_PC_SYNC_CONTACT_PFP          = "pc_sync_contact_pfp"
-        const val KEY_PC_SYNC_DYNAMIC_COLORS       = "pc_sync_dynamic_colors"
-        const val KEY_PC_SYNC_BLUETOOTH_ENABLED    = "pc_sync_bluetooth_enabled"
-        const val KEY_PC_SYNC_SHOW_NOTIFICATION   = "pc_sync_show_notification"
 
         // SMS Categories
         const val KEY_SMS_CATEGORY_ORDER           = "sms_category_order"

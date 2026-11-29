@@ -1105,7 +1105,6 @@ private fun SettingsScreenPreview() {
             override fun setAutoDeleteBySpaceEnabled(enabled: Boolean) {}
             override fun setAutoDeleteBySpaceValue(value: Int) {}
             override fun setAutoDeleteBySpaceUnit(unit: String) {}
-            override fun setAutoUpdateCheckEnabled(enabled: Boolean) {}
             override fun setAppLockPin(pin: String) {}
             override fun setAppLockPassword(password: String) {}
             override fun setAppLockBiometric() {}

@@ -32,6 +32,7 @@ import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.addCallback
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
@@ -45,12 +46,16 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -86,6 +91,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -130,6 +136,11 @@ class MagicCallActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // v14.2.2: edge-to-edge like the real CallActivity — the theme draws
+        // transparent system bars with shortEdges cutout mode, so without this
+        // the content sits against/under the notch. Insets are then applied
+        // manually (frozen) to the content Column below.
+        enableEdgeToEdge()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
             setShowWhenLocked(true)
             setTurnScreenOn(true)
@@ -358,7 +369,7 @@ class MagicCallActivity : ComponentActivity() {
                 if (!result.written) {
                     Toast.makeText(
                         this@MagicCallActivity,
-                        "Call log not saved — set Ever Dialer as default dialer or grant call log permission",
+                        "Call log not saved — set SmartDialer Pro as default dialer or grant call log permission",
                         Toast.LENGTH_LONG
                     ).show()
                 } else if (result.wasMissed) {
@@ -451,6 +462,24 @@ private fun MagicCallScreenContent(
     // v14.2.1: the screen is a Box so the DTMF keypad can be a bottom
     // OVERLAY (same as the real CallActivity) instead of an inline grid
     // that pushed the controls off-screen and clipped the * 0 # row.
+    // v14.2.2: notch / safe-area insets — the real CallActivity's exact
+    // approach (frozen status-bar + nav-bar heights, snapshotted once so
+    // window-flag changes mid-call can't shift the layout). The top inset
+    // is max(status bar, display cutout) so the "Magic Call (Outgoing)"
+    // title, status text and avatar can never sit under the notch on any
+    // device. Applied to the content Column only — the keypad overlay
+    // keeps its own navigationBarsPadding.
+    val topInset = with(LocalDensity.current) {
+        maxOf(
+            WindowInsets.statusBars.getTop(this),
+            WindowInsets.displayCutout.getTop(this)
+        ).toDp()
+    }
+    val bottomInset = with(LocalDensity.current) {
+        WindowInsets.navigationBars.getBottom(this).toDp()
+    }
+    val frozenTopInset = remember { topInset }
+    val frozenBottomInset = remember { bottomInset }
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -459,7 +488,7 @@ private fun MagicCallScreenContent(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = 24.dp, vertical = 32.dp),
+            .padding(horizontal = 24.dp, top = 32.dp + frozenTopInset, bottom = 32.dp + frozenBottomInset),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(

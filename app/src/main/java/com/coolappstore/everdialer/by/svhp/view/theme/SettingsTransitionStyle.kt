@@ -298,18 +298,12 @@ val settingsRoutes = setOf(
     "dialpad_customisation_screen",
     "default_message_app_screen",
     "navigation_settings_screen",
-    "pc_connect_screen",
-    "pc_sync_settings_screen",
     "language_settings_screen",
     "favourites_settings_screen",
     "contact_info_settings_screen",
-    "updates_screen",
     "about_app_screen",
     "about_screen",
     "contributors_screen",
-    "more_apps_web_view_screen",
-    "ratings_web_view_screen",
-    "donate_web_view_screen",
     "sms_settings_screen",
     "sms_chat_screen",
     "new_message_screen",
@@ -370,6 +364,10 @@ fun isExpandingRoute(entry: NavBackStackEntry?): Boolean {
 object SettingsTransitionStyle : NavHostAnimatedDestinationStyle() {
 
     override val enterTransition: AnimatedContentTransitionScope<NavBackStackEntry>.() -> EnterTransition = {
+        // v14.2.2: contact profile (ContactDetails) opens with NO animation —
+        // plain/default transition, Sam's order. Profile route only; SMS chat
+        // keeps its own animation.
+        if (isContactDetailsRoute(targetState.destination.route)) return@enterTransition EnterTransition.None
         val isContact = isContactOrChatRoute(targetState.destination.route)
         val isExpanding = isExpandingRoute(targetState)
         val duration = animDuration(when {
@@ -421,6 +419,10 @@ object SettingsTransitionStyle : NavHostAnimatedDestinationStyle() {
     }
 
     override val exitTransition: AnimatedContentTransitionScope<NavBackStackEntry>.() -> ExitTransition = {
+        // v14.2.2: contact profile (ContactDetails) opens with NO animation —
+        // plain/default transition, Sam's order. Profile route only; SMS chat
+        // keeps its own animation.
+        if (isContactDetailsRoute(initialState.destination.route)) return@exitTransition ExitTransition.None
         val isContact = isContactOrChatRoute(initialState.destination.route)
         val duration = animDuration(when {
             isContact -> CONTACT_DETAILS_ANIM_DURATION_EXIT
@@ -456,6 +458,10 @@ object SettingsTransitionStyle : NavHostAnimatedDestinationStyle() {
     }
 
     override val popEnterTransition: AnimatedContentTransitionScope<NavBackStackEntry>.() -> EnterTransition = {
+        // v14.2.2: contact profile (ContactDetails) opens with NO animation —
+        // plain/default transition, Sam's order. Profile route only; SMS chat
+        // keeps its own animation.
+        if (isContactDetailsRoute(targetState.destination.route)) return@popEnterTransition EnterTransition.None
         val isContact = isContactOrChatRoute(targetState.destination.route)
         val duration = animDuration(when {
             isContact -> CONTACT_DETAILS_ANIM_DURATION_ENTER
@@ -500,6 +506,10 @@ object SettingsTransitionStyle : NavHostAnimatedDestinationStyle() {
     }
 
     override val popExitTransition: AnimatedContentTransitionScope<NavBackStackEntry>.() -> ExitTransition = {
+        // v14.2.2: contact profile (ContactDetails) opens with NO animation —
+        // plain/default transition, Sam's order. Profile route only; SMS chat
+        // keeps its own animation.
+        if (isContactDetailsRoute(initialState.destination.route)) return@popExitTransition ExitTransition.None
         val isContact = isContactOrChatRoute(initialState.destination.route)
         val isExpanding = isExpandingRoute(initialState)
         val duration = animDuration(when {

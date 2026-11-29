@@ -1555,7 +1555,7 @@ fun SmsChatScreen(
             onDismissRequest = { showDefaultSmsRequiredDialog = false },
             icon = { Icon(Icons.Outlined.Info, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
             title = { Text("Default SMS app required") },
-            text = { Text("Android requires Ever Dialer to be set as the default SMS app to delete messages or conversations from your device.") },
+            text = { Text("Android requires SmartDialer Pro to be set as the default SMS app to delete messages or conversations from your device.") },
             confirmButton = {
                 TextButton(
                     onClick = {

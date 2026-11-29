@@ -668,14 +668,6 @@ private fun FavoriteContactCard(
                 }
             }
             "call_chat_via" -> showCallChatViaPicker = true
-            "search_truecaller" -> {
-                if (numToCall.isNotBlank()) {
-                    val isLaunched = com.coolappstore.everdialer.by.svhp.controller.util.openTruecaller(context, numToCall)
-                    if (!isLaunched) {
-                        Toast.makeText(context, "Truecaller is not installed", Toast.LENGTH_SHORT).show()
-                    }
-                }
-            }
             "fake_call" -> showFakeCallSheet = true
             "magic_call" -> showMagicCallSheet = true
         }

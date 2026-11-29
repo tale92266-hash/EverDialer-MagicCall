@@ -88,7 +88,6 @@ class AppPreferences(private val context: Context) {
         const val AUTO_DELETE_BY_SPACE_ENABLED = false
         const val AUTO_DELETE_BY_SPACE_VALUE   = 500
         const val AUTO_DELETE_BY_SPACE_UNIT    = "mb"    // "mb" | "gb"
-        const val AUTO_UPDATE_CHECK            = true
         const val WELCOME_SHOWN                = false
         // App lock defaults
         const val APP_LOCK_ENABLED = false
@@ -142,7 +141,6 @@ class AppPreferences(private val context: Context) {
         AUTO_DELETE_BY_SPACE_ENABLED("auto_delete_by_space_enabled"),
         AUTO_DELETE_BY_SPACE_VALUE("auto_delete_by_space_value"),
         AUTO_DELETE_BY_SPACE_UNIT("auto_delete_by_space_unit"),
-        AUTO_UPDATE_CHECK("auto_update_check"),
         WELCOME_SHOWN("welcome_shown"),
         APP_LOCK_ENABLED("app_lock_enabled"),
         APP_LOCK_METHOD("app_lock_method"),
@@ -379,8 +377,6 @@ class AppPreferences(private val context: Context) {
     fun setAutoDeleteBySpaceValue(value: Int) = setInt(Key.AUTO_DELETE_BY_SPACE_VALUE, value)
     fun getAutoDeleteBySpaceUnit() = getString(Key.AUTO_DELETE_BY_SPACE_UNIT, DefaultsValue.AUTO_DELETE_BY_SPACE_UNIT) ?: DefaultsValue.AUTO_DELETE_BY_SPACE_UNIT
     fun setAutoDeleteBySpaceUnit(unit: String) = setString(Key.AUTO_DELETE_BY_SPACE_UNIT, unit)
-    fun isAutoUpdateCheckEnabled() = getBoolean(Key.AUTO_UPDATE_CHECK, DefaultsValue.AUTO_UPDATE_CHECK)
-    fun setAutoUpdateCheckEnabled(enabled: Boolean) = setBoolean(Key.AUTO_UPDATE_CHECK, enabled)
     fun isWelcomeShown() = getBoolean(Key.WELCOME_SHOWN, DefaultsValue.WELCOME_SHOWN)
     fun setWelcomeShown(shown: Boolean) = setBoolean(Key.WELCOME_SHOWN, shown)
 

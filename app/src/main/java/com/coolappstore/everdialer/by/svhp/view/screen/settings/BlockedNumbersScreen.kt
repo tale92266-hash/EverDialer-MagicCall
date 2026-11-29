@@ -194,7 +194,7 @@ fun BlockedNumbersScreen(navigator: DestinationsNavigator) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Text(
-                                        "Ever Dialer Blocker",
+                                        "SmartDialer Pro Blocker",
                                         style = MaterialTheme.typography.titleMedium,
                                         fontWeight = FontWeight.SemiBold
                                     )
@@ -351,7 +351,7 @@ fun BlockedNumbersScreen(navigator: DestinationsNavigator) {
                                         )
                                         Spacer(modifier = Modifier.height(2.dp))
                                         Text(
-                                            text = "Your device does not support system call blocking or default dialer permission is missing. Switch to Ever Dialer Blocker above for guaranteed blocking.",
+                                            text = "Your device does not support system call blocking or default dialer permission is missing. Switch to SmartDialer Pro Blocker above for guaranteed blocking.",
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.85f)
                                         )
@@ -374,7 +374,7 @@ fun BlockedNumbersScreen(navigator: DestinationsNavigator) {
                             RivoExpressiveCard {
                                 RivoListItem(
                                     headline = "System Blocked Numbers",
-                                    supporting = "Ever Dialer blocker is active and synchronized. Tap to view system settings",
+                                    supporting = "SmartDialer Pro blocker is active and synchronized. Tap to view system settings",
                                     leadingIcon = Icons.Outlined.Security,
                                     iconContainerColor = MaterialTheme.colorScheme.primary,
                                     trailingIcon = Icons.Default.ChevronRight,

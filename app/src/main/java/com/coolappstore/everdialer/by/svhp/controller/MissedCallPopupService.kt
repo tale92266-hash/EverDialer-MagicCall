@@ -494,13 +494,11 @@ fun MissedCallPopupContent(
         val whatsAppBusinessInstalled = remember(context) { isWhatsAppBusinessInstalled(context) }
         val telegramInstalled = remember(context) { isTelegramInstalled(context) }
         val meetInstalled = remember(context) { isGoogleMeetInstalled(context) }
-        val truecallerInstalled = remember(context) { isTruecallerInstalled(context) }
 
         val whatsAppIcon: ImageBitmap? = remember(context, whatsAppInstalled) { if (whatsAppInstalled) getWhatsAppIcon(context) else null }
         val whatsAppBusinessIcon: ImageBitmap? = remember(context, whatsAppBusinessInstalled) { if (whatsAppBusinessInstalled) getWhatsAppBusinessIcon(context) else null }
         val telegramIcon: ImageBitmap? = remember(context, telegramInstalled) { if (telegramInstalled) getTelegramIcon(context) else null }
         val meetIcon: ImageBitmap? = remember(context, meetInstalled) { if (meetInstalled) getGoogleMeetIcon(context) else null }
-        val truecallerIcon: ImageBitmap? = remember(context, truecallerInstalled) { if (truecallerInstalled) getTruecallerIcon(context) else null }
 
         val animatedDimAlpha by animateFloatAsState(
             targetValue = if (visible) 0.55f else 0f,
@@ -1218,21 +1216,6 @@ fun MissedCallPopupContent(
                                             }
                                         )
                                     }
-
-                                    // 6. Truecaller (if installed)
-                                    if (truecallerInstalled) {
-                                        ActionButtonItem(
-                                            iconBitmap = truecallerIcon,
-                                            iconVector = Icons.Default.Search,
-                                            label = "Truecaller",
-                                            onClick = {
-                                                onPreAction?.invoke()
-                                                performAppHaptic(context, "light")
-                                                openTruecaller(context, phoneNumber)
-                                                triggerDismiss()
-                                            }
-                                        )
-                                    }
                                 }
 
                                 Spacer(modifier = Modifier.height(4.dp))
@@ -1484,20 +1467,6 @@ fun MissedCallPopupContent(
                                             label = "Telegram",
                                             onClick = {
                                                 sendViaTelegram(chosenMsg)
-                                            }
-                                        )
-                                    }
-
-                                    // 4. Truecaller (if installed)
-                                    if (truecallerInstalled) {
-                                        ActionButtonItem(
-                                            iconBitmap = truecallerIcon,
-                                            iconVector = Icons.Default.Search,
-                                            label = "Truecaller",
-                                            onClick = {
-                                                performAppHaptic(context, "light")
-                                                openTruecaller(context, phoneNumber)
-                                                triggerDismiss()
                                             }
                                         )
                                     }

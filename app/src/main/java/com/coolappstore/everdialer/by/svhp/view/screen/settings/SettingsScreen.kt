@@ -121,12 +121,12 @@ private val ColorCyan    = Color(0xFF00BCD4)
  * LazyColumn item index needs to be scrolled to before that row can be brought into view.
  */
 private val settingsSectionKeyGroups: List<List<String>> = listOf(
-    listOf("check_for_updates", "call_recording", "rate_and_review", "check_ratings", "more_apps", "donate"),
+    listOf("call_recording"),
     listOf("interface"),
     listOf("tap_haptics", "scroll_haptics"),
     listOf("authentication"),
     listOf("sms_settings_link"),
-    listOf("app_settings", "pc_connect", "sim_and_call_placement", "contacts_hider", "fake_call", "magic_call", "call_recording"),
+    listOf("app_settings", "sim_and_call_placement", "contacts_hider", "fake_call", "magic_call", "call_recording"),
     listOf("silence_unknown", "blocked_numbers"),
     listOf("create_backup", "restore_backup"),
     listOf("app_language"),
@@ -186,10 +186,6 @@ fun SettingsScreen(navigator: DestinationsNavigator, highlightKey: String? = nul
     // Set from the bundled Ever Call Recorder module's own Settings screen (writes straight into
     // this same "rivo_prefs" file), so just read it fresh each time this screen composes.
     val showRecordingMenuBelowUpdates = remember { prefs.getBoolean(PreferenceManager.KEY_SHOW_RECORDING_MENU_BELOW_UPDATES, false) }
-    val hideRateAndReview = remember(rateReviewSettingsVersion) {
-        prefs.getBoolean(PreferenceManager.KEY_HIDE_RATE_AND_REVIEW, false) ||
-            prefs.getBoolean(PreferenceManager.KEY_RATE_REVIEW_HIDDEN_SECRET, false)
-    }
     var notesEnabled by remember { mutableStateOf(prefs.getBoolean(PreferenceManager.KEY_NOTES_ENABLED, true)) }
     var proximityBg by remember { mutableStateOf(prefs.getBoolean(PreferenceManager.KEY_PROXIMITY_BG, true)) }
     var tapHapticsEnabled by remember { mutableStateOf(prefs.getBoolean(PreferenceManager.KEY_APP_HAPTICS, true)) }
@@ -224,7 +220,6 @@ fun SettingsScreen(navigator: DestinationsNavigator, highlightKey: String? = nul
     var showRestoreDialog by remember { mutableStateOf(false) }
     var pendingRestoreFile by remember { mutableStateOf<File?>(null) }
     var pendingRestoreContents by remember { mutableStateOf<BackupManager.BackupContents?>(null) }
-    var showDonateDialog by remember { mutableStateOf(false) }
 
     // Save backup file picker
     val saveBackupLauncher = rememberLauncherForActivityResult(
@@ -302,23 +297,6 @@ fun SettingsScreen(navigator: DestinationsNavigator, highlightKey: String? = nul
         }
         lifecycleOwner?.lifecycle?.addObserver(observer)
         onDispose { lifecycleOwner?.lifecycle?.removeObserver(observer) }
-    }
-
-    if (showDonateDialog) {
-        com.coolappstore.everdialer.by.svhp.view.components.DonateOptionDialog(
-            onDismiss = { showDonateDialog = false },
-            onOpenBrowser = {
-                showDonateDialog = false
-                val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://hariprabhu.com/Ever-Dialer/#donate")).apply {
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                }
-                context.startActivity(intent)
-            },
-            onOpenInApp = {
-                showDonateDialog = false
-                navigator.navigate(com.ramcosta.composedestinations.generated.destinations.DonateWebViewScreenDestination)
-            }
-        )
     }
 
     // ── Haptics Dialog ────────────────────────────────────────────────────────
@@ -700,7 +678,7 @@ fun SettingsScreen(navigator: DestinationsNavigator, highlightKey: String? = nul
     // Seeded from the `highlightKey` nav arg when arriving here from a search result tapped
     // on a different settings page (see SettingsSearchEntryPoint).
     var highlightedSettingKey by remember { mutableStateOf(highlightKey) }
-    // The main settings list below is a LazyColumn: rows far down (e.g. "About Ever Dialer")
+    // The main settings list below is a LazyColumn: rows far down (e.g. "About SmartDialer Pro")
     // simply aren't composed until scrolled near, so settingsSearchHighlight()'s
     // BringIntoViewRequester silently has nothing to scroll to and a search-result tap on a
     // far-down setting appeared to do nothing. Each `item { }` block below corresponds to one
@@ -998,28 +976,6 @@ fun SettingsScreen(navigator: DestinationsNavigator, highlightKey: String? = nul
                 }
             }
 
-            // ── Updates ──────────────────────────────────────────────────────
-            if (AppFeatures.isUpdaterAvailable) item {
-                RivoAnimatedSection(delayMs = 0L) {
-                    Column {
-                        SectionLabel("Updates")
-                        RivoExpressiveCard {
-                            RivoListItem(
-                                headline  = "Check For Updates",
-                                supporting = "Current version: v$APP_VERSION",
-                                leadingIcon = Icons.Default.SystemUpdate,
-                                iconContainerColor = ColorAmber,
-                                trailingIcon = Icons.Default.ChevronRight,
-                                modifier = Modifier.settingsSearchHighlight("check_for_updates", highlightedSettingKey) { highlightedSettingKey = null },
-                                onClick = {
-                                    navigator.navigate(com.ramcosta.composedestinations.generated.destinations.UpdatesScreenDestination)
-                                }
-                            )
-                        }
-                    }
-                }
-            }
-
             // ── Call Recording (moved here via "Show Recording Menu Below Updates") ──
             if (AppFeatures.isCallRecorderAvailable && showRecordingMenuBelowUpdates) item {
                 RivoAnimatedSection(delayMs = 10L) {
@@ -1042,60 +998,6 @@ fun SettingsScreen(navigator: DestinationsNavigator, highlightKey: String? = nul
                     }
                 }
             }
-
-            // ── Rate And Review ───────────────────────────────────────────────
-            if (!hideRateAndReview) item {
-                RivoAnimatedSection(delayMs = 30L) {
-                    Column {
-                        SectionLabel("Rate And Review")
-                        RivoExpressiveCard {
-                            RivoListItem(
-                                headline = "Rate and Review",
-                                supporting = "Share your feedback about Ever Dialer",
-                                leadingIcon = Icons.Default.Star,
-                                iconContainerColor = ColorCyan,
-                                trailingIcon = Icons.Default.ChevronRight,
-                                modifier = Modifier.settingsSearchHighlight("rate_and_review", highlightedSettingKey) { highlightedSettingKey = null },
-                                onClick = {
-                                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://docs.google.com/forms/d/e/1FAIpQLSdY2WYWDFfvLScsBBxfCWzozyA_4sHUCzfR1JycfzJKASvbfQ/viewform?usp=header"))
-                                    context.startActivity(intent)
-                                }
-                            )
-                            CardDivider()
-                            RivoListItem(
-                                headline = "Check Ratings and Reviews",
-                                supporting = "See what others are saying about Ever Dialer",
-                                leadingIcon = Icons.Default.Reviews,
-                                iconContainerColor = ColorGreen,
-                                trailingIcon = Icons.Default.ChevronRight,
-                                modifier = Modifier.settingsSearchHighlight("check_ratings", highlightedSettingKey) { highlightedSettingKey = null },
-                                onClick = { navigator.navigate(RatingsWebViewScreenDestination) }
-                            )
-                            CardDivider()
-                            RivoListItem(
-                                headline = "More Apps",
-                                supporting = "Check out other apps from the developer",
-                                leadingIcon = Icons.Default.Apps,
-                                iconContainerColor = ColorIndigo,
-                                trailingIcon = Icons.Default.ChevronRight,
-                                modifier = Modifier.settingsSearchHighlight("more_apps", highlightedSettingKey) { highlightedSettingKey = null },
-                                onClick = { navigator.navigate(com.ramcosta.composedestinations.generated.destinations.MoreAppsWebViewScreenDestination) }
-                            )
-                            CardDivider()
-                            RivoListItem(
-                                headline = "Donate",
-                                supporting = "Support this open source project",
-                                leadingIcon = Icons.Default.Favorite,
-                                iconContainerColor = ColorRed,
-                                trailingIcon = Icons.Default.OpenInNew,
-                                modifier = Modifier.settingsSearchHighlight("donate", highlightedSettingKey) { highlightedSettingKey = null },
-                                onClick = { showDonateDialog = true }
-                            )
-                        }
-                    }
-                }
-            }
-
 
             // ── Appearance ───────────────────────────────────────────────────
             item {
@@ -1321,20 +1223,6 @@ fun SettingsScreen(navigator: DestinationsNavigator, highlightKey: String? = nul
 
                         RivoExpressiveCard {
                             RivoListItem(
-                                headline = "PC Connect",
-                                supporting = "Connect and sync with Ever Dialer PC over Bluetooth",
-                                leadingIcon = Icons.Outlined.Devices,
-                                iconContainerColor = Color(0xFF1E88E5),
-                                trailingIcon = Icons.Default.ChevronRight,
-                                modifier = Modifier.settingsSearchHighlight("pc_connect", highlightedSettingKey) { highlightedSettingKey = null },
-                                onClick = { navigator.navigate(com.ramcosta.composedestinations.generated.destinations.PcConnectScreenDestination()) }
-                            )
-                        }
-
-                        Spacer(modifier = Modifier.height(8.dp))
-
-                        RivoExpressiveCard {
-                            RivoListItem(
                                 headline = "Sim And Call Placement",
                                 supporting = "Default SIM, SIM colors, confirm calls, and contacts",
                                 leadingIcon = Icons.Outlined.SimCard,
@@ -1445,7 +1333,7 @@ fun SettingsScreen(navigator: DestinationsNavigator, highlightKey: String? = nul
                         RivoExpressiveCard {
                             RivoListItem(
                                 headline = "Notifications",
-                                supporting = "PC Connect, Call Recording, and 4G/5G Switcher notifications",
+                                supporting = "Call Recording and 4G/5G Switcher notifications",
                                 leadingIcon = Icons.Outlined.Notifications,
                                 iconContainerColor = ColorOrange,
                                 trailingIcon = Icons.Default.ChevronRight,
@@ -1513,7 +1401,7 @@ fun SettingsScreen(navigator: DestinationsNavigator, highlightKey: String? = nul
                     Column {
                         SectionLabel("About")
                         RivoExpressiveCard {
-                            RivoListItem(headline = "About Ever Dialer", supporting = "Version $APP_VERSION · Developer info", leadingIcon = Icons.Outlined.Info, iconContainerColor = ColorBluGrey, trailingIcon = Icons.Default.ChevronRight, modifier = Modifier.settingsSearchHighlight("about_app", highlightedSettingKey) { highlightedSettingKey = null }, onClick = { navigator.navigate(AboutAppScreenDestination()) })
+                            RivoListItem(headline = "About SmartDialer Pro", supporting = "Version $APP_VERSION · Developer info", leadingIcon = Icons.Outlined.Info, iconContainerColor = ColorBluGrey, trailingIcon = Icons.Default.ChevronRight, modifier = Modifier.settingsSearchHighlight("about_app", highlightedSettingKey) { highlightedSettingKey = null }, onClick = { navigator.navigate(AboutAppScreenDestination()) })
                         }
                     }
                 }

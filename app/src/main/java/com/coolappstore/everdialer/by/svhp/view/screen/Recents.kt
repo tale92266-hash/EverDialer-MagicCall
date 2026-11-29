@@ -1597,7 +1597,7 @@ fun CallLogFullContent(
         PermissionDeniedView(
             icon = Icons.Default.Call,
             title = "Call History",
-            description = "Ever Dialer needs access to your call logs to show your recent activity and missed calls.",
+            description = "SmartDialer Pro needs access to your call logs to show your recent activity and missed calls.",
             onGrantClick = onRequestPermission
         )
     }

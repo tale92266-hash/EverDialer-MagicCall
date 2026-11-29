@@ -40,14 +40,11 @@
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT"
         android:minSdkVersion="29" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
-    <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE"
         android:maxSdkVersion="29"
         tools:replace="android:maxSdkVersion" />
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
-    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
-    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission
         android:name="android.permission.QUERY_ALL_PACKAGES"
         tools:node="remove"/>
@@ -85,7 +82,6 @@
         <package android:name="com.whatsapp.w4b" />
         <package android:name="org.telegram.messenger" />
         <package android:name="org.telegram.messenger.web" />
-        <package android:name="com.truecaller" />
         <!-- Broader than the specific packages above: makes every installed app that can open
              a tg:// link visible to queryIntentActivities, so any Telegram client/fork shows up
              in the "contact through Telegram" chooser sheet, not just the official app. -->
@@ -2850,16 +2846,6 @@
         </receiver>
 
         <receiver
-            android:name=".controller.util.UpdateNotificationReceiver"
-            android:exported="false">
-            <intent-filter>
-                <action android:name="com.coolappstore.everdialer.by.svhp.UPDATE_CHECK_TRIGGER" />
-                <action android:name="android.intent.action.BOOT_COMPLETED" />
-                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
-            </intent-filter>
-        </receiver>
-
-        <receiver
             android:name=".controller.util.MissedCallDismissReceiver"
             android:exported="false" />
 
@@ -2900,11 +2886,6 @@
                 <data android:scheme="mmsto" />
             </intent-filter>
         </service>
-
-        <service
-            android:name=".controller.PcSyncService"
-            android:exported="false"
-            android:foregroundServiceType="connectedDevice" />
 
     </application>
 

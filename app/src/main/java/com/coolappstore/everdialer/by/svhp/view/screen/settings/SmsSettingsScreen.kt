@@ -884,7 +884,7 @@ fun SmsSettingsScreen(navigator: DestinationsNavigator, highlightKey: String? = 
                         OutlinedTextField(
                             value = tempSignature,
                             onValueChange = { tempSignature = it },
-                            placeholder = { Text("e.g. Sent via Ever Dialer") },
+                            placeholder = { Text("e.g. Sent via SmartDialer Pro") },
                             modifier = Modifier.fillMaxWidth(),
                             singleLine = true
                         )

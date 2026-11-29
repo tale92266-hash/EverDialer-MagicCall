@@ -20,7 +20,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import com.coolappstore.everdialer.by.svhp.controller.PcSyncService
 import com.coolappstore.everdialer.by.svhp.controller.util.MissedCallBadgeManager
 import com.coolappstore.everdialer.by.svhp.controller.util.PreferenceManager
 import com.coolappstore.everdialer.by.svhp.feature.AppFeatures
@@ -65,11 +64,6 @@ fun NotificationsSettingsScreen(
                 PreferenceManager.MISSED_CALL_PROVIDER_SYSTEM
             ) ?: PreferenceManager.MISSED_CALL_PROVIDER_SYSTEM
         )
-    }
-
-    // PC Connect notification state
-    var showPcNotification by remember {
-        mutableStateOf(prefs.getBoolean(PreferenceManager.KEY_PC_SYNC_SHOW_NOTIFICATION, true))
     }
 
     // Call Recording notification states
@@ -199,7 +193,7 @@ fun NotificationsSettingsScreen(
                                                 MissedCallBadgeManager.cancelSystemMissedCallNotification(context)
                                                 MissedCallBadgeManager.updateBadge(context)
                                             },
-                                            label = { Text("Ever Dialer") },
+                                            label = { Text("SmartDialer Pro") },
                                             leadingIcon = if (missedCallProvider == PreferenceManager.MISSED_CALL_PROVIDER_EVER_DIALER) {
                                                 { Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
                                             } else null,
@@ -209,33 +203,6 @@ fun NotificationsSettingsScreen(
                                 }
                             }
                         }
-                    }
-                }
-            }
-
-            // ── PC Connect ────────────────────────────────────────────────────────
-            RivoAnimatedSection(delayMs = 40L) {
-                Column {
-                    Text(
-                        "PC Connect",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = rivoHeadingColor(),
-                        modifier = Modifier.padding(start = 12.dp, bottom = 8.dp)
-                    )
-                    RivoExpressiveCard {
-                        RivoSwitchListItem(
-                            headline = "Notification",
-                            supporting = "Show connected to PC notification in notification bar",
-                            leadingIcon = Icons.Outlined.Notifications,
-                            iconContainerColor = ColorBlue,
-                            checked = showPcNotification,
-                            modifier = Modifier.settingsSearchHighlight("pc_sync_notification", highlightedKey) { highlightedKey = null },
-                            onCheckedChange = { isChecked ->
-                                showPcNotification = isChecked
-                                prefs.setBoolean(PreferenceManager.KEY_PC_SYNC_SHOW_NOTIFICATION, isChecked)
-                                PcSyncService.updateNotificationVisibility(context, isChecked)
-                            }
-                        )
                     }
                 }
             }

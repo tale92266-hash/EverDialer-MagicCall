@@ -108,16 +108,13 @@ import com.coolappstore.everdialer.by.svhp.controller.util.isWhatsAppInstalled
 import com.coolappstore.everdialer.by.svhp.controller.util.isWhatsAppBusinessInstalled
 import com.coolappstore.everdialer.by.svhp.controller.util.isTelegramInstalled
 import com.coolappstore.everdialer.by.svhp.controller.util.isGoogleMeetInstalled
-import com.coolappstore.everdialer.by.svhp.controller.util.isTruecallerInstalled
 import com.coolappstore.everdialer.by.svhp.controller.util.getWhatsAppIcon
 import com.coolappstore.everdialer.by.svhp.controller.util.getWhatsAppBusinessIcon
 import com.coolappstore.everdialer.by.svhp.controller.util.getTelegramIcon
 import com.coolappstore.everdialer.by.svhp.controller.util.getGoogleMeetIcon
-import com.coolappstore.everdialer.by.svhp.controller.util.getTruecallerIcon
 import com.coolappstore.everdialer.by.svhp.controller.util.openWhatsAppChat
 import com.coolappstore.everdialer.by.svhp.controller.util.openWhatsAppBusinessChat
 import com.coolappstore.everdialer.by.svhp.controller.util.openTelegramChat
-import com.coolappstore.everdialer.by.svhp.controller.util.openTruecaller
 import com.coolappstore.everdialer.by.svhp.controller.util.startWhatsAppVoiceCall
 import com.coolappstore.everdialer.by.svhp.controller.util.startWhatsAppBusinessVoiceCall
 import com.coolappstore.everdialer.by.svhp.controller.util.startWhatsAppVideoCall
@@ -371,14 +368,12 @@ fun ContactDetailsScreen(
     val whatsAppBusinessInstalled = remember(context) { isWhatsAppBusinessInstalled(context) }
     val telegramInstalled = remember(context) { isTelegramInstalled(context) }
     val meetInstalled = remember(context) { isGoogleMeetInstalled(context) }
-    val truecallerInstalled = remember(context) { isTruecallerInstalled(context) }
-    val hasAnySocialApp = whatsAppInstalled || whatsAppBusinessInstalled || telegramInstalled || meetInstalled || truecallerInstalled
+    val hasAnySocialApp = whatsAppInstalled || whatsAppBusinessInstalled || telegramInstalled || meetInstalled
 
     val whatsAppIcon = remember(context, whatsAppInstalled) { if (whatsAppInstalled) getWhatsAppIcon(context) else null }
     val whatsAppBusinessIcon = remember(context, whatsAppBusinessInstalled) { if (whatsAppBusinessInstalled) getWhatsAppBusinessIcon(context) else null }
     val telegramIcon = remember(context, telegramInstalled) { if (telegramInstalled) getTelegramIcon(context) else null }
     val meetIcon = remember(context, meetInstalled) { if (meetInstalled) getGoogleMeetIcon(context) else null }
-    val truecallerIcon = remember(context, truecallerInstalled) { if (truecallerInstalled) getTruecallerIcon(context) else null }
 
     val isDark = androidx.core.graphics.ColorUtils.calculateLuminance(MaterialTheme.colorScheme.surface.toArgb()) < 0.5
     val isSaturatedActive = remember(settingsVer, isDark) { prefs.isSaturatedForTheme(isDark) }
@@ -493,13 +488,8 @@ fun ContactDetailsScreen(
     }
 
     fun launchSocialApp(app: String, number: String) {
-        if (app == "truecaller") {
-            val opened = openTruecaller(context, number)
-            if (!opened) android.widget.Toast.makeText(context, "Truecaller isn't installed", android.widget.Toast.LENGTH_SHORT).show()
-        } else {
-            socialSelectedNumber = number
-            showAppQuickActions = app
-        }
+        socialSelectedNumber = number
+        showAppQuickActions = app
     }
 
     fun chooseSocialApp(app: String) {
@@ -2241,7 +2231,7 @@ fun ContactDetailsScreen(
                         }
                     }
 
-                    // Social — contact through WhatsApp / WA Business / Telegram / Meet / Truecaller. Only displayed when at least
+                    // Social — contact through WhatsApp / WA Business / Telegram / Meet. Only displayed when at least
                     // one social app is installed and enabled on the device. Individual apps are only shown if installed/enabled.
                     "social" -> {
                         if (showSocial && hasAnySocialApp) {
@@ -2291,15 +2281,6 @@ fun ContactDetailsScreen(
                                                     icon = Icons.Default.VideoCall, iconBitmap = meetIcon, label = "Meet", size = 56.dp, iconSize = 22.dp, containerColor = MaterialTheme.colorScheme.surfaceContainerHigh, contentColor = MaterialTheme.colorScheme.onSurface, onClick = {
                                                         if (displayPhone == "Unknown") return@RivoExpressiveButton
                                                         chooseSocialApp("googlemeet")
-                                                    }
-                                                )
-                                            }
-                                            if (truecallerInstalled) {
-                                                RivoExpressiveButton(
-                                                    modifier = Modifier.widthIn(min = 76.dp),
-                                                    icon = Icons.Default.Search, iconBitmap = truecallerIcon, label = "Truecaller", size = 56.dp, iconSize = 22.dp, containerColor = MaterialTheme.colorScheme.surfaceContainerHigh, contentColor = MaterialTheme.colorScheme.onSurface, onClick = {
-                                                        if (displayPhone == "Unknown") return@RivoExpressiveButton
-                                                        chooseSocialApp("truecaller")
                                                     }
                                                 )
                                             }

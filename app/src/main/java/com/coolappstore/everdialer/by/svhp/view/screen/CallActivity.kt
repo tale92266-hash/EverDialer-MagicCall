@@ -3148,7 +3148,7 @@ fun ExpressiveCallScreen(
         // ── Call lock — modern AuthLockScreen with smart fallback ─────────
         if (showCallBiometricUnlock && prefs != null) {
             com.coolappstore.everdialer.by.svhp.view.screen.auth.AuthLockScreen(
-                title = "Ever Dialer",
+                title = "SmartDialer Pro",
                 subtitle = "Verify your identity to access this call",
                 canDismiss = !biometricGatesScreen,
                 onSuccess = {

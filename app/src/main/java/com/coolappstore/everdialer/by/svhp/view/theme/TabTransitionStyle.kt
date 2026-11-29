@@ -79,6 +79,10 @@ object TabTransitionStyle : NavHostAnimatedDestinationStyle() {
     private fun isTabRoute(route: String?): Boolean = routeOrder(route) >= 0
 
     override val enterTransition: AnimatedContentTransitionScope<NavBackStackEntry>.() -> EnterTransition = {
+        // v14.2.2: contact profile (ContactDetails) — NO animation on this
+        // route in either direction (plain/default transition, Sam's order).
+        // SMS chat routes are untouched.
+        if (isContactDetailsRoute(targetState.destination.route) || isContactDetailsRoute(initialState.destination.route)) return@enterTransition EnterTransition.None
         val fromTab = isTabRoute(initialState.destination.route)
         val toTab   = isTabRoute(targetState.destination.route)
         val fromIdx = routeOrder(initialState.destination.route)
@@ -163,6 +167,10 @@ object TabTransitionStyle : NavHostAnimatedDestinationStyle() {
     }
 
     override val exitTransition: AnimatedContentTransitionScope<NavBackStackEntry>.() -> ExitTransition = {
+        // v14.2.2: contact profile (ContactDetails) — NO animation on this
+        // route in either direction (plain/default transition, Sam's order).
+        // SMS chat routes are untouched.
+        if (isContactDetailsRoute(targetState.destination.route) || isContactDetailsRoute(initialState.destination.route)) return@exitTransition ExitTransition.None
         val fromTab = isTabRoute(initialState.destination.route)
         val toTab   = isTabRoute(targetState.destination.route)
         val fromIdx = routeOrder(initialState.destination.route)
@@ -234,6 +242,10 @@ object TabTransitionStyle : NavHostAnimatedDestinationStyle() {
     // slide in from the same hardcoded side no matter where the user has actually placed that
     // tab in Settings > Appearance > Tab Sections.
     override val popEnterTransition: AnimatedContentTransitionScope<NavBackStackEntry>.() -> EnterTransition = {
+        // v14.2.2: contact profile (ContactDetails) — NO animation on this
+        // route in either direction (plain/default transition, Sam's order).
+        // SMS chat routes are untouched.
+        if (isContactDetailsRoute(targetState.destination.route) || isContactDetailsRoute(initialState.destination.route)) return@popEnterTransition EnterTransition.None
         val fromTab = isTabRoute(initialState.destination.route)
         val toTab   = isTabRoute(targetState.destination.route)
         val fromIdx = routeOrder(initialState.destination.route)
@@ -308,6 +320,10 @@ object TabTransitionStyle : NavHostAnimatedDestinationStyle() {
     }
 
     override val popExitTransition: AnimatedContentTransitionScope<NavBackStackEntry>.() -> ExitTransition = {
+        // v14.2.2: contact profile (ContactDetails) — NO animation on this
+        // route in either direction (plain/default transition, Sam's order).
+        // SMS chat routes are untouched.
+        if (isContactDetailsRoute(targetState.destination.route) || isContactDetailsRoute(initialState.destination.route)) return@popExitTransition ExitTransition.None
         val fromTab = isTabRoute(initialState.destination.route)
         val toTab   = isTabRoute(targetState.destination.route)
         val fromIdx = routeOrder(initialState.destination.route)

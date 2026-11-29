@@ -12,7 +12,6 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -148,7 +147,7 @@ fun Android14WelcomeDialog(
 ) {
     LaunchDialogSurface {
         DialogBanner(
-            title = "Welcome to Ever Dialer",
+            title = "Welcome to SmartDialer Pro",
             subtitle = "One-time setup required"
         )
 
@@ -181,7 +180,7 @@ fun Android14WelcomeDialog(
                 }
             }
 
-            StepRow(number = "1", icon = Icons.Default.TouchApp,     text = "Long-press Ever Dialer icon → tap App info")
+            StepRow(number = "1", icon = Icons.Default.TouchApp,     text = "Long-press SmartDialer Pro icon → tap App info")
             StepRow(number = "2", icon = Icons.Default.MoreVert,     text = "Tap the ⋮ menu (top-right corner)")
             StepRow(number = "3", icon = Icons.Default.LockOpen,     text = "Tap \"Allow restricted settings\"")
             StepRow(number = "4", icon = Icons.Default.Celebration,  text = "Return here and set as default dialer. Enjoy!")
@@ -300,194 +299,6 @@ private fun StepRow(number: String, icon: ImageVector, text: String) {
             color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.weight(1f),
             lineHeight = 17.sp
-        )
-    }
-}
-
-// ─── Donate Dialog ────────────────────────────────────────────────────────────
-
-@Composable
-fun DonateDialog(
-    onDonate: () -> Unit,
-    onLater: () -> Unit
-) {
-    var secondsRemaining by remember { mutableIntStateOf(10) }
-
-    LaunchedEffect(Unit) {
-        while (secondsRemaining > 0) {
-            delay(1000L)
-            secondsRemaining--
-        }
-    }
-
-    LaunchDialogSurface {
-        DialogBanner(
-            title = "Support Ever Dialer",
-            subtitle = "Open Source Project"
-        )
-
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(24.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Surface(
-                shape = RoundedCornerShape(20.dp),
-                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Row(
-                    modifier = Modifier.padding(16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        Icons.Default.Favorite,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.size(24.dp)
-                    )
-                    Text(
-                        "Donate to this open source project using \"UPI, Buy me a coffee or GitHub Sponsor\"",
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.Medium,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                        lineHeight = 20.sp
-                    )
-                }
-            }
-
-            Text(
-                "Your contribution helps keep Ever Dialer completely free, privacy-friendly, and actively maintained.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-                lineHeight = 18.sp
-            )
-
-            Spacer(Modifier.height(4.dp))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                OutlinedButton(
-                    onClick = onLater,
-                    enabled = secondsRemaining == 0,
-                    modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(50)
-                ) {
-                    Text(
-                        if (secondsRemaining > 0) "Later (${secondsRemaining}s)" else "Later",
-                        fontWeight = FontWeight.SemiBold
-                    )
-                }
-
-                Button(
-                    onClick = onDonate,
-                    modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(50),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary
-                    )
-                ) {
-                    Icon(Icons.Default.Favorite, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text("Donate", fontWeight = FontWeight.Bold)
-                }
-            }
-        }
-    }
-}
-
-@Composable
-fun DonateOptionDialog(
-    title: String = "Donate",
-    description: String = "Choose how you'd like to open the donation page:",
-    icon: ImageVector = Icons.Default.Favorite,
-    iconTint: Color = MaterialTheme.colorScheme.primary,
-    onDismiss: () -> Unit,
-    onOpenBrowser: () -> Unit,
-    onOpenInApp: () -> Unit
-) {
-    ProvideScaledDensity {
-        AlertDialog(
-            onDismissRequest = onDismiss,
-            shape = RoundedCornerShape(28.dp),
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-            icon = {
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = MaterialTheme.colorScheme.primaryContainer,
-                    modifier = Modifier.size(48.dp)
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = icon,
-                            contentDescription = null,
-                            tint = iconTint,
-                            modifier = Modifier.size(24.dp)
-                        )
-                    }
-                }
-            },
-            title = {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold
-                )
-            },
-            text = {
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Text(
-                        text = description,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Surface(
-                        shape = RoundedCornerShape(20.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerLowest,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(modifier = Modifier.padding(6.dp)) {
-                            RivoListItem(
-                                headline = "Open in Phone Browser",
-                                supporting = "Use Chrome, Firefox or default browser",
-                                leadingIcon = Icons.Outlined.OpenInBrowser,
-                                iconContainerColor = Color(0xFF2196F3),
-                                trailingIcon = Icons.AutoMirrored.Filled.ArrowForward,
-                                onClick = onOpenBrowser
-                            )
-                            HorizontalDivider(
-                                modifier = Modifier.padding(horizontal = 14.dp),
-                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
-                            )
-                            RivoListItem(
-                                headline = "Open in App",
-                                supporting = "In-app web view with floating controls",
-                                leadingIcon = Icons.Outlined.PhoneAndroid,
-                                iconContainerColor = Color(0xFF673AB7),
-                                trailingIcon = Icons.AutoMirrored.Filled.ArrowForward,
-                                onClick = onOpenInApp
-                            )
-                        }
-                    }
-                }
-            },
-            confirmButton = {},
-            dismissButton = {
-                TextButton(onClick = onDismiss) {
-                    Text("Cancel", fontWeight = FontWeight.SemiBold)
-                }
-            }
         )
     }
 }

@@ -18,13 +18,6 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.coolappstore.evercallrecorder.by.svhp.data.AppPreferences
 import com.coolappstore.evercallrecorder.by.svhp.onboarding.OnboardingStatus
-import com.coolappstore.evercallrecorder.by.svhp.system.fetchLatestRelease
-import com.coolappstore.evercallrecorder.by.svhp.system.isNewerVersion
-import com.coolappstore.evercallrecorder.by.svhp.system.enqueueApkDownload
-import com.coolappstore.evercallrecorder.by.svhp.system.installApkAndScheduleDelete
-import com.coolappstore.evercallrecorder.by.svhp.system.getApkDestinationFile
-import com.coolappstore.evercallrecorder.by.svhp.system.isApkReadyToInstall
-import com.coolappstore.evercallrecorder.by.svhp.system.saveDownloadedVersion
 import com.coolappstore.evercallrecorder.by.svhp.ui.screens.DisclaimerScreen
 import com.coolappstore.evercallrecorder.by.svhp.ui.screens.HomeScreen
 import com.coolappstore.evercallrecorder.by.svhp.ui.screens.AppLockScreen
@@ -39,7 +32,6 @@ import com.coolappstore.evercallrecorder.by.svhp.ui.viewmodels.AppNavigationView
 import com.coolappstore.evercallrecorder.by.svhp.ui.viewmodels.RecordingItem
 import com.coolappstore.evercallrecorder.by.svhp.ui.viewmodels.SettingsViewModel
 import android.app.Activity
-import android.app.DownloadManager
 import android.content.Context
 import android.content.SharedPreferences
 import android.os.Build
@@ -51,16 +43,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.SystemUpdate
 import androidx.compose.material3.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import androidx.core.view.WindowInsetsControllerCompat
-import kotlinx.coroutines.delay
 
 private enum class AppScreen { Disclaimer, Permissions, Home }
 private enum class SubScreen(val depth: Int) { None(0), Settings(1), Playback(1), WebView(2) }
@@ -114,148 +103,6 @@ fun AppNavigationScreen(openSettingsDirectly: Boolean = false) {
             (activityContext as? Activity)?.finish()
         } else {
             subScreen = SubScreen.None
-        }
-    }
-
-    // ── Auto update check on startup ──────────────────────────────────────────
-    var showAutoUpdateDialog    by remember { mutableStateOf(false) }
-    var autoUpdateVersion       by remember { mutableStateOf("") }
-    var autoUpdateApkUrl        by remember { mutableStateOf<String?>(null) }
-    var autoDownloadId          by remember { mutableStateOf<Long?>(null) }
-    var autoDownloadProgress    by remember { mutableFloatStateOf(0f) }
-    var showAutoDownloadProgress by remember { mutableStateOf(false) }
-
-    // ── First-launch welcome dialog ───────────────────────────────────────────
-    var showWelcomeDialog by remember { mutableStateOf(!preferences.isWelcomeShown()) }
-
-    LaunchedEffect(Unit) {
-        if (preferences.isAutoUpdateCheckEnabled()) {
-            val release = fetchLatestRelease(AppUrls.GITHUB_API_RELEASES)
-            if (release != null) {
-                val appVersion = try {
-                    @Suppress("DEPRECATION")
-                    activityContext.packageManager
-                        .getPackageInfo(activityContext.packageName, 0).versionName ?: "0"
-                } catch (_: Exception) { "0" }
-                if (isNewerVersion(release.tagName, appVersion)) {
-                    // If APK for this version is already downloaded, skip straight to install
-                    if (isApkReadyToInstall(activityContext, release.tagName)) {
-                        autoUpdateVersion = release.tagName
-                        autoDownloadId = null
-                        autoDownloadProgress = 1f
-                        showAutoDownloadProgress = false
-                        installApkAndScheduleDelete(activityContext, getApkDestinationFile())
-                    } else {
-                        autoUpdateVersion = release.tagName
-                        autoUpdateApkUrl  = release.apkUrl
-                        showAutoUpdateDialog = true
-                    }
-                }
-            }
-        }
-    }
-
-    if (showAutoDownloadProgress) {
-        val dlId = autoDownloadId
-        if (dlId != null) {
-            LaunchedEffect(dlId) {
-                val dm = activityContext.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
-                while (true) {
-                    delay(300)
-                    val query  = DownloadManager.Query().setFilterById(dlId)
-                    val cursor = dm.query(query)
-                    if (!cursor.moveToFirst()) { cursor.close(); break }
-                    val dmStatus   = cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))
-                    val downloaded = cursor.getLong(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR))
-                    val total      = cursor.getLong(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES))
-                    cursor.close()
-                    when (dmStatus) {
-                        DownloadManager.STATUS_SUCCESSFUL -> {
-                            showAutoDownloadProgress = false
-                            autoDownloadId = null
-                            saveDownloadedVersion(activityContext, autoUpdateVersion)
-                            installApkAndScheduleDelete(activityContext, getApkDestinationFile())
-                            break
-                        }
-                        DownloadManager.STATUS_FAILED -> {
-                            showAutoDownloadProgress = false
-                            autoDownloadId = null
-                            break
-                        }
-                        else -> {
-                            autoDownloadProgress = if (total > 0L)
-                                (downloaded.toFloat() / total.toFloat()).coerceIn(0f, 1f) else 0f
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    if (showAutoUpdateDialog) {
-        AlertDialog(
-            onDismissRequest = { showAutoUpdateDialog = false },
-            icon  = { Icon(Icons.Outlined.SystemUpdate, null, tint = MaterialTheme.colorScheme.primary) },
-            title = { Text("Update Available") },
-            text  = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Version v$autoUpdateVersion is available.")
-                    Text("Would you like to download and install it now?",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            },
-            confirmButton = {
-                Button(onClick = {
-                    showAutoUpdateDialog = false
-                    val url = autoUpdateApkUrl
-                    if (url != null) {
-                        val id = enqueueApkDownload(activityContext, url)
-                        if (id != null) {
-                            autoDownloadId = id
-                            autoDownloadProgress = 0f
-                            showAutoDownloadProgress = true
-                        }
-                    }
-                }) { Text("Download") }
-            },
-            dismissButton = {
-                TextButton(onClick = { showAutoUpdateDialog = false }) { Text("Not Now") }
-            }
-        )
-    }
-
-    if (showAutoDownloadProgress) {
-        Dialog(onDismissRequest = {}) {
-            Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
-                Column(
-                    modifier = Modifier.padding(24.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
-                ) {
-                    Icon(Icons.Outlined.SystemUpdate, null, tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(36.dp))
-                    Text("Downloading Update", style = MaterialTheme.typography.titleMedium)
-                    Text("v$autoUpdateVersion", style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp),
-                        modifier = Modifier.fillMaxWidth()) {
-                        LinearProgressIndicator(progress = { autoDownloadProgress },
-                            modifier = Modifier.fillMaxWidth())
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Text("${(autoDownloadProgress * 100).toInt()}%",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text("Please wait…",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                    }
-                }
-            }
         }
     }
 
@@ -341,74 +188,6 @@ fun AppNavigationScreen(openSettingsDirectly: Boolean = false) {
                 WindowInsetsControllerCompat(window, view).apply {
                     isAppearanceLightStatusBars     = !darkTheme
                     isAppearanceLightNavigationBars = !darkTheme
-                }
-            }
-        }
-
-        // Auto-update dialogs are inside the theme so they use the correct dynamic colours
-        if (showAutoUpdateDialog) {
-            AlertDialog(
-                onDismissRequest = { showAutoUpdateDialog = false },
-                icon  = { Icon(Icons.Outlined.SystemUpdate, null, tint = MaterialTheme.colorScheme.primary) },
-                title = { Text("Update Available") },
-                text  = {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Version v$autoUpdateVersion is available.")
-                        Text("Would you like to download and install it now?",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                },
-                confirmButton = {
-                    Button(onClick = {
-                        showAutoUpdateDialog = false
-                        val url = autoUpdateApkUrl
-                        if (url != null) {
-                            val id = enqueueApkDownload(activityContext, url)
-                            if (id != null) {
-                                autoDownloadId = id
-                                autoDownloadProgress = 0f
-                                showAutoDownloadProgress = true
-                            }
-                        }
-                    }) { Text("Download") }
-                },
-                dismissButton = {
-                    TextButton(onClick = { showAutoUpdateDialog = false }) { Text("Not Now") }
-                }
-            )
-        }
-
-        if (showAutoDownloadProgress) {
-            Dialog(onDismissRequest = {}) {
-                Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
-                    Column(
-                        modifier = Modifier.padding(24.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(16.dp)
-                    ) {
-                        Icon(Icons.Outlined.SystemUpdate, null, tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(36.dp))
-                        Text("Downloading Update", style = MaterialTheme.typography.titleMedium)
-                        Text("v$autoUpdateVersion", style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Column(verticalArrangement = Arrangement.spacedBy(6.dp),
-                            modifier = Modifier.fillMaxWidth()) {
-                            LinearProgressIndicator(progress = { autoDownloadProgress },
-                                modifier = Modifier.fillMaxWidth())
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Text("${(autoDownloadProgress * 100).toInt()}%",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                Text("Please wait…",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                        }
-                    }
                 }
             }
         }

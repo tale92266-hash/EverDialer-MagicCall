@@ -46,7 +46,7 @@ import org.koin.compose.koinInject
  */
 @Composable
 fun AuthLockScreen(
-    title: String = "Ever Dialer",
+    title: String = "SmartDialer Pro",
     subtitle: String = "Verify your identity to continue",
     onSuccess: () -> Unit,
     onDismiss: () -> Unit,

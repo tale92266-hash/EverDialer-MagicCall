@@ -42,17 +42,14 @@ import com.coolappstore.everdialer.by.svhp.controller.util.deduplicatePhoneNumbe
 import com.coolappstore.everdialer.by.svhp.controller.util.WHATSAPP_PACKAGES
 import com.coolappstore.everdialer.by.svhp.controller.util.getGoogleMeetIcon
 import com.coolappstore.everdialer.by.svhp.controller.util.getTelegramIcon
-import com.coolappstore.everdialer.by.svhp.controller.util.getTruecallerIcon
 import com.coolappstore.everdialer.by.svhp.controller.util.getWhatsAppBusinessIcon
 import com.coolappstore.everdialer.by.svhp.controller.util.getWhatsAppIcon
 import com.coolappstore.everdialer.by.svhp.controller.util.isAnyPackageInstalled
 import com.coolappstore.everdialer.by.svhp.controller.util.isGoogleMeetInstalled
 import com.coolappstore.everdialer.by.svhp.controller.util.isTelegramInstalled
-import com.coolappstore.everdialer.by.svhp.controller.util.isTruecallerInstalled
 import com.coolappstore.everdialer.by.svhp.controller.util.isWhatsAppBusinessInstalled
 import com.coolappstore.everdialer.by.svhp.controller.util.isWhatsAppInstalled
 import com.coolappstore.everdialer.by.svhp.controller.util.openTelegramChat
-import com.coolappstore.everdialer.by.svhp.controller.util.openTruecaller
 import com.coolappstore.everdialer.by.svhp.controller.util.openWhatsAppBusinessChat
 import com.coolappstore.everdialer.by.svhp.controller.util.openWhatsAppChat
 import com.coolappstore.everdialer.by.svhp.controller.util.startGoogleMeetVideoCall
@@ -196,14 +193,6 @@ fun CallChatViaOverlay(
     var selectedNumber by remember { mutableStateOf<String?>(null) }
 
     fun chooseApp(app: String) {
-        if (app == "truecaller") {
-            if (allNumbers.size > 1) {
-                pendingAppForNumberPick = "truecaller"
-            } else {
-                openTruecaller(context, allNumbers.first())
-            }
-            return
-        }
         if (app == "send_text") {
             if (allNumbers.size > 1) {
                 pendingAppForNumberPick = "send_text"
@@ -226,7 +215,6 @@ fun CallChatViaOverlay(
         val hasWhatsAppBusiness = remember(context) { isWhatsAppBusinessInstalled(context) }
         val hasTelegram = remember(context) { isTelegramInstalled(context) }
         val hasGoogleMeet = remember(context, showGoogleMeet) { showGoogleMeet && isGoogleMeetInstalled(context) }
-        val hasTruecaller = remember(context) { isTruecallerInstalled(context) }
         val hasAnyApp = true
 
         if (hasAnyApp) {
@@ -258,14 +246,6 @@ fun CallChatViaOverlay(
                         icon = Icons.Default.VideoCall,
                         iconBitmap = remember(context) { getGoogleMeetIcon(context) },
                         onClick = { onPickerDismiss(); chooseApp("googlemeet") }
-                    )
-                }
-                if (hasTruecaller) {
-                    RivoDropdownMenuItem(
-                        text = "Truecaller",
-                        icon = Icons.Default.Search,
-                        iconBitmap = remember(context) { getTruecallerIcon(context) },
-                        onClick = { onPickerDismiss(); chooseApp("truecaller") }
                     )
                 }
                 if (showFakeCall && onFakeCall != null) {
@@ -303,9 +283,7 @@ fun CallChatViaOverlay(
             onDismissRequest = { pendingAppForNumberPick = null },
             onNumberSelected = { number ->
                 pendingAppForNumberPick = null
-                if (app == "truecaller") {
-                    openTruecaller(context, number)
-                } else if (app == "send_text") {
+                if (app == "send_text") {
                     val intent = Intent(Intent.ACTION_VIEW, Uri.parse("sms:$number"))
                     context.startActivity(intent)
                 } else {

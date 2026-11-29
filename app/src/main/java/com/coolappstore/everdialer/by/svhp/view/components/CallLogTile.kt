@@ -51,7 +51,6 @@ import com.coolappstore.everdialer.by.svhp.controller.util.isTelegramInstalled
 import com.coolappstore.everdialer.by.svhp.controller.util.isGoogleMeetInstalled
 import com.coolappstore.everdialer.by.svhp.view.components.SwipeableItemContainer
 import com.coolappstore.everdialer.by.svhp.controller.util.SwipeActionHelper
-import com.coolappstore.everdialer.by.svhp.controller.util.isTruecallerInstalled
 import com.coolappstore.everdialer.by.svhp.controller.util.formatDate
 import com.coolappstore.everdialer.by.svhp.controller.util.formatTimeOnly
 import com.coolappstore.everdialer.by.svhp.controller.util.formatCallLogDate
@@ -646,12 +645,6 @@ fun CallLogTile(
                         Toast.LENGTH_SHORT
                     ).show()
                 }
-                "search_truecaller" -> {
-                    val isLaunched = com.coolappstore.everdialer.by.svhp.controller.util.openTruecaller(context, log.number)
-                    if (!isLaunched) {
-                        Toast.makeText(context, "Truecaller is not installed", Toast.LENGTH_SHORT).show()
-                    }
-                }
             }
         }
 
@@ -772,16 +765,15 @@ fun CallLogTile(
             val hasWhatsApp = remember(context) { isAnyPackageInstalled(context, WHATSAPP_PACKAGES) }
             val hasTelegram = remember(context) { isTelegramInstalled(context) }
             val hasGoogleMeet = remember(context) { isGoogleMeetInstalled(context) }
-            val hasTruecaller = remember(context) { isTruecallerInstalled(context) }
-            val hasAnySocialApp = hasWhatsApp || hasTelegram || hasGoogleMeet || hasTruecaller
+            val hasAnySocialApp = hasWhatsApp || hasTelegram || hasGoogleMeet
 
             // Respect Settings → Appearance → "Context Menu Elements" customization (show/hide + order)
             val defaultCallLogOrder = listOf(
                 "select", "call_back", "view_contact", "edit_contact", "copy_number", "add_to_contacts",
-                "share", "call_chat_via", "send_text", "search_truecaller", "move_contact", "toggle_favorite",
+                "share", "call_chat_via", "send_text", "move_contact", "toggle_favorite",
                 "block_number", "fake_call", "magic_call", "delete_call_log"
             )
-            val callLogContextMenuKeys = remember(settingsVer, isContact, matchedContact, fakeCallInContextMenu, magicCallInContextMenu, hasAnySocialApp, hasTruecaller) {
+            val callLogContextMenuKeys = remember(settingsVer, isContact, matchedContact, fakeCallInContextMenu, magicCallInContextMenu, hasAnySocialApp) {
                 com.coolappstore.everdialer.by.svhp.controller.util.ContextMenuPrefs.resolvedKeys(
                     prefs,
                     com.coolappstore.everdialer.by.svhp.controller.util.ContextMenuPrefs.SECTION_CALL_LOGS,
@@ -791,7 +783,6 @@ fun CallLogTile(
                         "view_contact"      -> isContact
                         "edit_contact"      -> isContact
                         "add_to_contacts"   -> !isContact
-                        "search_truecaller" -> !isContact && log.number.isNotBlank() && hasTruecaller
                         "move_contact"      -> isContact && matchedContact != null
                         "toggle_favorite"   -> isContact && matchedContact != null
                         "fake_call"         -> fakeCallInContextMenu
@@ -809,7 +800,7 @@ fun CallLogTile(
             ) {
                 fun groupOf(key: String) = when (key) {
                     "select" -> 0
-                    "call_back", "view_contact", "edit_contact", "copy_number", "add_to_contacts", "share", "call_chat_via", "send_text", "search_truecaller" -> 1
+                    "call_back", "view_contact", "edit_contact", "copy_number", "add_to_contacts", "share", "call_chat_via", "send_text" -> 1
                     "move_contact", "toggle_favorite", "block_number", "fake_call" -> 2
                     "delete_call_log" -> 3
                     else -> 1
@@ -1005,22 +996,6 @@ fun CallLogTile(
                                 }
                             }
                         )
-                        "search_truecaller" -> {
-                            if (hasTruecaller) {
-                                RivoDropdownMenuItem(
-                                    text     = "Search Truecaller",
-                                    icon     = Icons.Default.Search,
-                                    iconTint = Color(0xFF0084FF),
-                                    onClick  = {
-                                        showMenu = false
-                                        val isLaunched: Boolean = com.coolappstore.everdialer.by.svhp.controller.util.openTruecaller(context, log.number)
-                                        if (!isLaunched) {
-                                            Toast.makeText(context, "Truecaller is not installed", Toast.LENGTH_SHORT).show()
-                                        }
-                                    }
-                                )
-                            }
-                        }
                         "move_contact" -> {
                             if (matchedContact != null) {
                                 RivoDropdownMenuItem(

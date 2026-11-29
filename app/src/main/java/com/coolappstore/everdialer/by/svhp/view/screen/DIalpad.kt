@@ -818,25 +818,33 @@ fun DialPadContent(
     val isBackgroundTarget = remember(settingsVerForFilter) { prefs.getSaturatedTarget() == PreferenceManager.SATURATED_TARGET_BACKGROUND }
     val isSaturatedBackground = isSaturatedActive && isBackgroundTarget
 
-    val dialpadSearchBarBg = if (isSaturatedBackground) {
+    // v14.2.2: the dialpad search field IS Recents' SearchBarPill — same pill
+    // (AppSearchBar: 52.dp high, CircleShape, surfaceContainerHigh, no border,
+    // Search icon left, one trailing icon right). These colors copy
+    // AppSearchBar's computation exactly so both bars are identical; the only
+    // difference is the trailing icon: a Close (X) that clears the text,
+    // sitting in the slot where Recents shows the mic.
+    val isSaturatedContainer = remember(settingsVerForFilter) { prefs.getSaturatedTarget() == PreferenceManager.SATURATED_TARGET_CONTAINER }
+    val dialpadSearchBarBg = if (isSaturatedActive && isSaturatedContainer) {
+        MaterialTheme.colorScheme.primary
+    } else if (isSaturatedBackground) {
         if (isDark) Color.Black else Color.White
     } else {
-        Color.Transparent
+        MaterialTheme.colorScheme.surfaceContainerHigh
     }
-    val dialpadSearchBarFg = if (isSaturatedBackground) {
+    val dialpadSearchBarFg = if (isSaturatedActive && isSaturatedContainer) {
+        if (isDark) Color.Black else MaterialTheme.colorScheme.onPrimary
+    } else if (isSaturatedBackground) {
         if (isDark) Color.White else Color(0xFF111827)
-    } else {
-        MaterialTheme.colorScheme.onSurface
-    }
-    val dialpadSearchBarPlaceholder = if (isSaturatedBackground) {
-        (if (isDark) Color.White else Color(0xFF111827)).copy(alpha = 0.55f)
     } else {
         MaterialTheme.colorScheme.onSurfaceVariant
     }
-    val dialpadSearchBarBorder = if (isSaturatedBackground) {
-        (if (isDark) Color.White else Color.Black).copy(alpha = 0.15f)
+    val dialpadSearchBarPlaceholder = if (isSaturatedActive && isSaturatedContainer) {
+        (if (isDark) Color.Black else MaterialTheme.colorScheme.onPrimary).copy(alpha = 0.7f)
+    } else if (isSaturatedBackground) {
+        (if (isDark) Color.White else Color(0xFF111827)).copy(alpha = 0.7f)
     } else {
-        MaterialTheme.colorScheme.outlineVariant
+        MaterialTheme.colorScheme.onSurfaceVariant
     }
     val callLogVM: CallLogViewModel = koinActivityViewModel()
     val callLogsForSearch by callLogVM.allCallLogs.collectAsState()
@@ -1479,6 +1487,7 @@ fun DialPadContent(
                         onValueChange = { searchQuery = it },
                         modifier = Modifier
                             .weight(1f)
+                            .height(52.dp)
                             // Once the hosting sheet starts closing, permanently refuse focus —
                             // stronger than reactively clearing/hiding after the fact, since it
                             // guarantees the keyboard can't be re-triggered by window refocus or
@@ -1493,30 +1502,30 @@ fun DialPadContent(
                                 overflow = TextOverflow.Ellipsis
                             )
                         },
-                        leadingIcon = { Icon(Icons.Default.Search, null, tint = dialpadSearchBarPlaceholder) },
+                        leadingIcon = { Icon(Icons.Default.Search, null, tint = dialpadSearchBarFg) },
+                        // v14.2.2: always-visible Close (X) INSIDE the field, in the
+                        // slot where Recents shows the mic — tapping it clears the text.
                         trailingIcon = {
-                            if (searchQuery.isNotEmpty()) {
-                                IconButton(onClick = { searchQuery = "" }) {
-                                    Icon(Icons.Default.Close, null, tint = dialpadSearchBarPlaceholder)
-                                }
+                            IconButton(onClick = { searchQuery = "" }) {
+                                Icon(Icons.Default.Close, contentDescription = "Clear search", tint = dialpadSearchBarFg)
                             }
                         },
                         singleLine = true,
-                        shape = RoundedCornerShape(28.dp),
+                        shape = CircleShape,
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedTextColor = dialpadSearchBarFg,
                             unfocusedTextColor = dialpadSearchBarFg,
                             focusedContainerColor = dialpadSearchBarBg,
                             unfocusedContainerColor = dialpadSearchBarBg,
-                            focusedBorderColor = if (isSaturatedBackground) dialpadSearchBarBorder else MaterialTheme.colorScheme.primary,
-                            unfocusedBorderColor = dialpadSearchBarBorder,
-                            focusedLeadingIconColor = dialpadSearchBarPlaceholder,
-                            unfocusedLeadingIconColor = dialpadSearchBarPlaceholder,
-                            focusedTrailingIconColor = dialpadSearchBarPlaceholder,
-                            unfocusedTrailingIconColor = dialpadSearchBarPlaceholder,
+                            focusedBorderColor = Color.Transparent,
+                            unfocusedBorderColor = Color.Transparent,
+                            focusedLeadingIconColor = dialpadSearchBarFg,
+                            unfocusedLeadingIconColor = dialpadSearchBarFg,
+                            focusedTrailingIconColor = dialpadSearchBarFg,
+                            unfocusedTrailingIconColor = dialpadSearchBarFg,
                             focusedPlaceholderColor = dialpadSearchBarPlaceholder,
                             unfocusedPlaceholderColor = dialpadSearchBarPlaceholder,
-                            cursorColor = if (isSaturatedBackground) dialpadSearchBarFg else MaterialTheme.colorScheme.primary
+                            cursorColor = dialpadSearchBarFg
                         ),
                         keyboardOptions = KeyboardOptions(
                             keyboardType = KeyboardType.Text,
@@ -2025,6 +2034,7 @@ fun DialPadContent(
                     onValueChange = { searchQuery = it },
                     modifier = Modifier
                         .weight(1f)
+                        .height(52.dp)
                         // Once the hosting sheet starts closing, permanently refuse focus — stronger
                         // than reactively clearing/hiding after the fact, since it guarantees the
                         // keyboard can't be re-triggered by window refocus or any other later event
@@ -2034,40 +2044,40 @@ fun DialPadContent(
                     placeholder = {
                         Text(
                             text = "Search contacts...",
-                            color = if (hasCustomBg) (if (isBrightBg) Color.Black.copy(alpha = 0.60f) else Color.White.copy(alpha = 0.70f)) else dialpadSearchBarPlaceholder,
+                            color = dialpadSearchBarPlaceholder,
                             maxLines = 1,
                             softWrap = false,
                             overflow = TextOverflow.Ellipsis
                         )
                     },
-                    leadingIcon = { Icon(Icons.Default.Search, null, tint = if (hasCustomBg) (if (isDark) Color.White.copy(alpha = 0.85f) else MaterialTheme.colorScheme.onSurfaceVariant) else dialpadSearchBarPlaceholder) },
+                    leadingIcon = { Icon(Icons.Default.Search, null, tint = dialpadSearchBarFg) },
+                    // v14.2.2: always-visible Close (X) INSIDE the field, in the
+                    // slot where Recents shows the mic — tapping it clears the text.
                     trailingIcon = {
-                        if (searchQuery.isNotEmpty()) {
-                            IconButton(onClick = {
-                                searchQuery = ""
-                                focusManager.clearFocus()
-                            }) {
-                                Icon(Icons.Default.Close, null, tint = if (hasCustomBg) (if (isDark) Color.White.copy(alpha = 0.85f) else MaterialTheme.colorScheme.onSurfaceVariant) else dialpadSearchBarPlaceholder)
-                            }
+                        IconButton(onClick = {
+                            searchQuery = ""
+                            focusManager.clearFocus()
+                        }) {
+                            Icon(Icons.Default.Close, contentDescription = "Clear search", tint = dialpadSearchBarFg)
                         }
                     },
                     singleLine = true,
-                    shape = RoundedCornerShape(28.dp),
+                    shape = CircleShape,
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedTextColor = if (hasCustomBg) (if (isDark) Color.White else MaterialTheme.colorScheme.onSurface) else dialpadSearchBarFg,
-                        unfocusedTextColor = if (hasCustomBg) (if (isDark) Color.White else MaterialTheme.colorScheme.onSurface) else dialpadSearchBarFg,
-                        focusedContainerColor = if (hasCustomBg) (if (isDark) Color.Black.copy(alpha = 0.35f) else Color.White.copy(alpha = 0.65f)) else dialpadSearchBarBg,
-                        unfocusedContainerColor = if (hasCustomBg) (if (isDark) Color.Black.copy(alpha = 0.25f) else Color.White.copy(alpha = 0.50f)) else dialpadSearchBarBg,
-                        focusedBorderColor = if (hasCustomBg) (if (isDark) Color.White.copy(alpha = 0.25f) else Color.Black.copy(alpha = 0.20f)) else if (isSaturatedBackground) dialpadSearchBarBorder else MaterialTheme.colorScheme.primary,
-                        unfocusedBorderColor = if (hasCustomBg) (if (isDark) Color.White.copy(alpha = 0.15f) else Color.Black.copy(alpha = 0.12f)) else dialpadSearchBarBorder,
-                        focusedLeadingIconColor = if (hasCustomBg) (if (isDark) Color.White.copy(alpha = 0.85f) else MaterialTheme.colorScheme.onSurfaceVariant) else dialpadSearchBarPlaceholder,
-                        unfocusedLeadingIconColor = if (hasCustomBg) (if (isDark) Color.White.copy(alpha = 0.70f) else MaterialTheme.colorScheme.onSurfaceVariant) else dialpadSearchBarPlaceholder,
-                        focusedTrailingIconColor = if (hasCustomBg) (if (isDark) Color.White.copy(alpha = 0.85f) else MaterialTheme.colorScheme.onSurfaceVariant) else dialpadSearchBarPlaceholder,
-                        unfocusedTrailingIconColor = if (hasCustomBg) (if (isDark) Color.White.copy(alpha = 0.70f) else MaterialTheme.colorScheme.onSurfaceVariant) else dialpadSearchBarPlaceholder,
-                        focusedPlaceholderColor = if (hasCustomBg) (if (isDark) Color.White.copy(alpha = 0.65f) else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.70f)) else dialpadSearchBarPlaceholder,
-                        unfocusedPlaceholderColor = if (hasCustomBg) (if (isDark) Color.White.copy(alpha = 0.65f) else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.70f)) else dialpadSearchBarPlaceholder,
-                        cursorColor = if (hasCustomBg) (if (isDark) Color.White else MaterialTheme.colorScheme.primary) else if (isSaturatedBackground) dialpadSearchBarFg else MaterialTheme.colorScheme.primary
-                    ),
+                        focusedTextColor = dialpadSearchBarFg,
+                        unfocusedTextColor = dialpadSearchBarFg,
+                        focusedContainerColor = dialpadSearchBarBg,
+                        unfocusedContainerColor = dialpadSearchBarBg,
+                        focusedBorderColor = Color.Transparent,
+                        unfocusedBorderColor = Color.Transparent,
+                        focusedLeadingIconColor = dialpadSearchBarFg,
+                        unfocusedLeadingIconColor = dialpadSearchBarFg,
+                        focusedTrailingIconColor = dialpadSearchBarFg,
+                        unfocusedTrailingIconColor = dialpadSearchBarFg,
+                        focusedPlaceholderColor = dialpadSearchBarPlaceholder,
+                        unfocusedPlaceholderColor = dialpadSearchBarPlaceholder,
+                        cursorColor = dialpadSearchBarFg
+                        ),
                     keyboardOptions = KeyboardOptions(
                         keyboardType = KeyboardType.Text,
                         imeAction = androidx.compose.ui.text.input.ImeAction.Search,

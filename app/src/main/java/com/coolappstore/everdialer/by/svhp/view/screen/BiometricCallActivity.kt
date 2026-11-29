@@ -62,7 +62,7 @@ class BiometricCallActivity : FragmentActivity() {
         setContent {
             Rivo4Theme {
                 com.coolappstore.everdialer.by.svhp.view.screen.auth.AuthLockScreen(
-                    title = "Ever Dialer",
+                    title = "SmartDialer Pro",
                     subtitle = "Verify your identity to access this call",
                     onSuccess = {
                         when (action) {

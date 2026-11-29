@@ -1779,7 +1779,7 @@ fun CustomBackgroundPickerScreen(
                                                         fontWeight = FontWeight.SemiBold
                                                     )
                                                     Text(
-                                                        "Ever Dialer uses native Android window wallpaper rendering so your active device wallpaper (including live/dynamic wallpapers) is displayed in real-time.",
+                                                        "SmartDialer Pro uses native Android window wallpaper rendering so your active device wallpaper (including live/dynamic wallpapers) is displayed in real-time.",
                                                         style = MaterialTheme.typography.bodySmall,
                                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                                     )

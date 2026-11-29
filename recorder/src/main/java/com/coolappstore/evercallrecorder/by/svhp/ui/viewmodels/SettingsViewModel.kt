@@ -64,7 +64,6 @@ interface SettingsActions {
     fun setAutoDeleteBySpaceEnabled(enabled: Boolean)
     fun setAutoDeleteBySpaceValue(value: Int)
     fun setAutoDeleteBySpaceUnit(unit: String)
-    fun setAutoUpdateCheckEnabled(enabled: Boolean)
     fun setAppLockPin(pin: String)
     fun setAppLockPassword(password: String)
     fun setAppLockBiometric()
@@ -148,7 +147,6 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     override fun setAutoDeleteBySpaceEnabled(enabled: Boolean) { preferences.setAutoDeleteBySpaceEnabled(enabled); refresh() }
     override fun setAutoDeleteBySpaceValue(value: Int)         { preferences.setAutoDeleteBySpaceValue(value); refresh() }
     override fun setAutoDeleteBySpaceUnit(unit: String)        { preferences.setAutoDeleteBySpaceUnit(unit); refresh() }
-    override fun setAutoUpdateCheckEnabled(enabled: Boolean)   { preferences.setAutoUpdateCheckEnabled(enabled); refresh() }
     override fun setAppLockPin(pin: String) { preferences.setAppLockSecret(AppPreferences.AppLockMethod.PIN, pin); refresh() }
     override fun setAppLockPassword(password: String) { preferences.setAppLockSecret(AppPreferences.AppLockMethod.PASSWORD, password); refresh() }
     override fun setAppLockBiometric() { preferences.setAppLockBiometric(); refresh() }

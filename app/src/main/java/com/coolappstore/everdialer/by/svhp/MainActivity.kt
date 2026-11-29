@@ -16,7 +16,6 @@
 package com.coolappstore.everdialer.by.svhp
 
 import android.Manifest
-import android.app.DownloadManager
 import android.app.NotificationManager
 import android.content.ContentUris
 import android.content.Context
@@ -86,11 +85,6 @@ import com.coolappstore.everdialer.by.svhp.controller.util.makeCall
 import com.coolappstore.everdialer.by.svhp.controller.util.numbersLikelyMatch
 import com.coolappstore.everdialer.by.svhp.modal.`interface`.IContactsRepository
 import com.coolappstore.everdialer.by.svhp.view.components.SimPickerDialog
-import com.coolappstore.everdialer.by.svhp.controller.util.enqueueApkDownload
-import com.coolappstore.everdialer.by.svhp.controller.util.fetchLatestRelease
-import com.coolappstore.everdialer.by.svhp.controller.util.getApkDestinationFile
-import com.coolappstore.everdialer.by.svhp.controller.util.installApkAndScheduleDelete
-import com.coolappstore.everdialer.by.svhp.controller.util.isNewerVersion
 import com.coolappstore.everdialer.by.svhp.view.screen.CallActivity
 import com.coolappstore.everdialer.by.svhp.view.screen.MagicCallActivity
 import com.coolappstore.everdialer.by.svhp.controller.util.MagicCallPhase
@@ -141,7 +135,6 @@ import com.ramcosta.composedestinations.generated.destinations.SmsScreenDestinat
 import com.ramcosta.composedestinations.generated.destinations.SmsChatScreenDestination
 import androidx.compose.material.icons.filled.Chat
 import androidx.compose.material.icons.outlined.Chat
-import com.ramcosta.composedestinations.generated.destinations.UpdatesScreenDestination
 import org.koin.core.context.GlobalContext
 import com.coolappstore.everdialer.by.svhp.view.components.TabSectionsDialog
 import com.coolappstore.everdialer.by.svhp.view.components.performAppHaptic
@@ -417,110 +410,6 @@ class MainActivity : FragmentActivity() {
                     )
                 }
 
-                var autoUpdateVersion by remember { mutableStateOf<String?>(null) }
-                var autoUpdateApkUrl by remember { mutableStateOf<String?>(null) }
-                var showAutoUpdateDialog by remember { mutableStateOf(false) }
-                var autoDownloadId by remember { mutableStateOf<Long?>(null) }
-                var autoDownloadProgress by remember { mutableFloatStateOf(0f) }
-                var showAutoDownloadProgress by remember { mutableStateOf(false) }
-
-                LaunchedEffect(Unit) {
-                    val autoCheck = prefs.getBoolean(PreferenceManager.KEY_AUTO_UPDATE_CHECK, true)
-                    if (autoCheck) {
-                        val release = fetchLatestRelease(GITHUB_API_RELEASES)
-                        if (release != null && isNewerVersion(release.tagName, APP_VERSION)) {
-                            autoUpdateVersion = release.tagName
-                            autoUpdateApkUrl = release.apkUrl
-                            showAutoUpdateDialog = true
-                        }
-                    }
-                }
-
-                if (showAutoDownloadProgress) {
-                    val dlId = autoDownloadId
-                    if (dlId != null) {
-                        LaunchedEffect(dlId) {
-                            val dm = getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
-                            while (true) {
-                                delay(300)
-                                val query = DownloadManager.Query().setFilterById(dlId)
-                                val cursor = dm.query(query)
-                                if (!cursor.moveToFirst()) { cursor.close(); break }
-                                val dmStatus = cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))
-                                val downloaded = cursor.getLong(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR))
-                                val total = cursor.getLong(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES))
-                                cursor.close()
-                                when (dmStatus) {
-                                    DownloadManager.STATUS_SUCCESSFUL -> {
-                                        showAutoDownloadProgress = false
-                                        autoDownloadId = null
-                                        val file = getApkDestinationFile()
-                                        installApkAndScheduleDelete(this@MainActivity, file)
-                                        break
-                                    }
-                                    DownloadManager.STATUS_FAILED -> {
-                                        showAutoDownloadProgress = false
-                                        autoDownloadId = null
-                                        break
-                                    }
-                                    else -> {
-                                        autoDownloadProgress = if (total > 0L)
-                                            (downloaded.toFloat() / total.toFloat()).coerceIn(0f, 1f) else 0f
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-
-                if (showAutoUpdateDialog) {
-                    com.coolappstore.everdialer.by.svhp.view.components.UpdateAvailableDialog(
-                        currentVersion = com.coolappstore.everdialer.by.svhp.APP_VERSION,
-                        latestVersion = autoUpdateVersion ?: "",
-                        readyToInstall = false,
-                        onAction = {
-                            showAutoUpdateDialog = false
-                            navController.navigate(UpdatesScreenDestination.route)
-                        },
-                        onDismiss = { showAutoUpdateDialog = false }
-                    )
-                }
-
-                if (showAutoDownloadProgress) {
-                    com.coolappstore.everdialer.by.svhp.view.components.UpdateDownloadingDialog(
-                        latestVersion = autoUpdateVersion ?: "",
-                        progress = autoDownloadProgress
-                    )
-                }
-
-                // ── Donate popup state ──────────────────────────────────────
-                var showDonateDialog by remember { mutableStateOf(false) }
-
-                if (AppFeatures.isDonationAvailable) {
-                    LaunchedEffect(Unit) {
-                        val lastVersion = prefs.getString(PreferenceManager.KEY_LAST_APP_VERSION, null)
-                        val openCount = prefs.getInt(PreferenceManager.KEY_APP_OPEN_COUNT, 0) + 1
-                        prefs.setInt(PreferenceManager.KEY_APP_OPEN_COUNT, openCount)
-
-                        if (lastVersion == null) {
-                            // Fresh install
-                            prefs.setString(PreferenceManager.KEY_LAST_APP_VERSION, APP_VERSION)
-                            if (openCount == 4 && !prefs.getBoolean(PreferenceManager.KEY_DONATE_POPUP_SHOWN_INSTALL, false)) {
-                                showDonateDialog = true
-                            }
-                        } else if (lastVersion != APP_VERSION) {
-                            // App update!
-                            prefs.setString(PreferenceManager.KEY_LAST_APP_VERSION, APP_VERSION)
-                            showDonateDialog = true
-                        } else {
-                            // Same version
-                            if (openCount == 4 && !prefs.getBoolean(PreferenceManager.KEY_DONATE_POPUP_SHOWN_INSTALL, false)) {
-                                showDonateDialog = true
-                            }
-                        }
-                    }
-                }
-
                 // ── Biometric blur + lock ─────────────────────────────────
                 val blurRadius by animateDpAsState(
                     targetValue = if (!isAppUnlocked || callAuthRequired) 22.dp else 0.dp,
@@ -539,24 +428,6 @@ class MainActivity : FragmentActivity() {
                 val magicCallState by MagicCallSession.state.collectAsState()
                 val hasMagicCall = magicCallState != null &&
                     magicCallState?.phase != MagicCallPhase.ENDED
-
-                // ── Donate Popup Dialog (shows on update or 4th launch; if in call, waits until call ends) ──
-                if (AppFeatures.isDonationAvailable && showDonateDialog && !isCallActive && !showWelcomeDialog && !showFullScreenIntentDialog) {
-                    com.coolappstore.everdialer.by.svhp.view.components.DonateDialog(
-                        onDonate = {
-                            prefs.setBoolean(PreferenceManager.KEY_DONATE_POPUP_SHOWN_INSTALL, true)
-                            showDonateDialog = false
-                            val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://hariprabhu.com/Ever-Dialer/#donate")).apply {
-                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                            }
-                            startActivity(intent)
-                        },
-                        onLater = {
-                            prefs.setBoolean(PreferenceManager.KEY_DONATE_POPUP_SHOWN_INSTALL, true)
-                            showDonateDialog = false
-                        }
-                    )
-                }
 
                 Box(modifier = Modifier.fillMaxSize()) {
 
@@ -1019,7 +890,7 @@ class MainActivity : FragmentActivity() {
                         }
                         if (biometricType.isNotEmpty()) {
                             com.coolappstore.everdialer.by.svhp.view.screen.auth.AuthLockScreen(
-                                title = if (callAuthRequired) "Place Call" else "Ever Dialer",
+                                title = if (callAuthRequired) "Place Call" else "SmartDialer Pro",
                                 subtitle = if (callAuthRequired) "Verify your identity to place call" else "Verify your identity to continue",
                                 onSuccess = {
                                     isAppUnlocked = true
@@ -1352,12 +1223,6 @@ class MainActivity : FragmentActivity() {
         }
 
         when (action) {
-            "com.coolappstore.everdialer.OPEN_UPDATES" -> {
-                navController.navigate(UpdatesScreenDestination.route) {
-                    popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-                    launchSingleTop = true
-                }
-            }
             "com.coolappstore.everdialer.OPEN_RECENTS" -> {
                 navController.navigate(RecentScreenDestination.route) {
                     popUpTo(navController.graph.findStartDestination().id) { saveState = true }

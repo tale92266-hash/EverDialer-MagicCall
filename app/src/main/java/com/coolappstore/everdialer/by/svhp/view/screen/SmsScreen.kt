@@ -735,7 +735,7 @@ fun SmsScreen(
                                     )
                                     Spacer(Modifier.height(2.dp))
                                     Text(
-                                        "Allow Ever Dialer to send, receive, and manage your text messages seamlessly.",
+                                        "Allow SmartDialer Pro to send, receive, and manage your text messages seamlessly.",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
                                     )
@@ -1710,7 +1710,7 @@ fun SmsScreen(
             onDismissRequest = { showDefaultSmsRequiredDialog = false },
             icon = { Icon(Icons.Outlined.Info, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
             title = { Text("Default SMS app required") },
-            text = { Text("Android requires Ever Dialer to be set as the default SMS app to delete messages or conversations from your device.") },
+            text = { Text("Android requires SmartDialer Pro to be set as the default SMS app to delete messages or conversations from your device.") },
             confirmButton = {
                 TextButton(
                     onClick = {

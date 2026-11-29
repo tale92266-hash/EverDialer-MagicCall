@@ -102,14 +102,6 @@ object SwipeActionHelper {
                 contentColor = colorScheme.onTertiary,
                 isDestructive = false
             )
-            "search_truecaller" -> SwipeActionItem(
-                key = actionKey,
-                label = "Truecaller",
-                icon = Icons.Default.Search,
-                backgroundColor = colorScheme.secondary,
-                contentColor = colorScheme.onSecondary,
-                isDestructive = false
-            )
             "move_contact" -> SwipeActionItem(
                 key = actionKey,
                 label = "Move",
