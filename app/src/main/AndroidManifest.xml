@@ -350,7 +350,7 @@
         <activity-alias
             android:name=".SmsLauncherAliasEverSms"
             android:targetActivity=".MainActivity"
-            android:label="Ever SMS"
+            android:label="SmartDialer SMS"
             android:icon="@mipmap/ic_launcher_sms"
             android:roundIcon="@mipmap/ic_launcher_sms_round"
             android:enabled="true"
@@ -364,7 +364,7 @@
         <activity-alias
             android:name=".SmsLauncherAliasEverMessages"
             android:targetActivity=".MainActivity"
-            android:label="Ever Messages"
+            android:label="SmartDialer Messages"
             android:icon="@mipmap/ic_launcher_sms"
             android:roundIcon="@mipmap/ic_launcher_sms_round"
             android:enabled="false"
@@ -421,7 +421,7 @@
         <activity-alias
             android:name=".SmsLauncherAliasEverSms_Google"
             android:targetActivity=".MainActivity"
-            android:label="Ever SMS"
+            android:label="SmartDialer SMS"
             android:icon="@mipmap/ic_launcher_sms_google"
             android:roundIcon="@mipmap/ic_launcher_sms_google_round"
             android:enabled="false"
@@ -435,7 +435,7 @@
         <activity-alias
             android:name=".SmsLauncherAliasEverMessages_Google"
             android:targetActivity=".MainActivity"
-            android:label="Ever Messages"
+            android:label="SmartDialer Messages"
             android:icon="@mipmap/ic_launcher_sms_google"
             android:roundIcon="@mipmap/ic_launcher_sms_google_round"
             android:enabled="false"
@@ -492,7 +492,7 @@
         <activity-alias
             android:name=".SmsLauncherAliasEverSms_Nothing"
             android:targetActivity=".MainActivity"
-            android:label="Ever SMS"
+            android:label="SmartDialer SMS"
             android:icon="@mipmap/ic_launcher_sms_nothing"
             android:roundIcon="@mipmap/ic_launcher_sms_nothing_round"
             android:enabled="false"
@@ -506,7 +506,7 @@
         <activity-alias
             android:name=".SmsLauncherAliasEverMessages_Nothing"
             android:targetActivity=".MainActivity"
-            android:label="Ever Messages"
+            android:label="SmartDialer Messages"
             android:icon="@mipmap/ic_launcher_sms_nothing"
             android:roundIcon="@mipmap/ic_launcher_sms_nothing_round"
             android:enabled="false"
@@ -563,7 +563,7 @@
         <activity-alias
             android:name=".SmsLauncherAliasEverSms_LineageOS"
             android:targetActivity=".MainActivity"
-            android:label="Ever SMS"
+            android:label="SmartDialer SMS"
             android:icon="@mipmap/ic_launcher_sms_lineageos"
             android:roundIcon="@mipmap/ic_launcher_sms_lineageos_round"
             android:enabled="false"
@@ -577,7 +577,7 @@
         <activity-alias
             android:name=".SmsLauncherAliasEverMessages_LineageOS"
             android:targetActivity=".MainActivity"
-            android:label="Ever Messages"
+            android:label="SmartDialer Messages"
             android:icon="@mipmap/ic_launcher_sms_lineageos"
             android:roundIcon="@mipmap/ic_launcher_sms_lineageos_round"
             android:enabled="false"
@@ -634,7 +634,7 @@
         <activity-alias
             android:name=".SmsLauncherAliasEverSms_WindowsPhone"
             android:targetActivity=".MainActivity"
-            android:label="Ever SMS"
+            android:label="SmartDialer SMS"
             android:icon="@mipmap/ic_launcher_sms_windows_phone"
             android:roundIcon="@mipmap/ic_launcher_sms_windows_phone_round"
             android:enabled="false"
@@ -648,7 +648,7 @@
         <activity-alias
             android:name=".SmsLauncherAliasEverMessages_WindowsPhone"
             android:targetActivity=".MainActivity"
-            android:label="Ever Messages"
+            android:label="SmartDialer Messages"
             android:icon="@mipmap/ic_launcher_sms_windows_phone"
             android:roundIcon="@mipmap/ic_launcher_sms_windows_phone_round"
             android:enabled="false"
@@ -705,7 +705,7 @@
         <activity-alias
             android:name=".SmsLauncherAliasEverSms_BubbleBlue"
             android:targetActivity=".MainActivity"
-            android:label="Ever SMS"
+            android:label="SmartDialer SMS"
             android:icon="@mipmap/ic_launcher_sms_bubble_blue"
             android:roundIcon="@mipmap/ic_launcher_sms_bubble_blue_round"
             android:enabled="false"
@@ -719,7 +719,7 @@
         <activity-alias
             android:name=".SmsLauncherAliasEverMessages_BubbleBlue"
             android:targetActivity=".MainActivity"
-            android:label="Ever Messages"
+            android:label="SmartDialer Messages"
             android:icon="@mipmap/ic_launcher_sms_bubble_blue"
             android:roundIcon="@mipmap/ic_launcher_sms_bubble_blue_round"
             android:enabled="false"
@@ -776,7 +776,7 @@
         <activity-alias
             android:name=".SmsLauncherAliasEverSms_Purple"
             android:targetActivity=".MainActivity"
-            android:label="Ever SMS"
+            android:label="SmartDialer SMS"
             android:icon="@mipmap/ic_launcher_sms_purple"
             android:roundIcon="@mipmap/ic_launcher_sms_purple_round"
             android:enabled="false"
@@ -790,7 +790,7 @@
         <activity-alias
             android:name=".SmsLauncherAliasEverMessages_Purple"
             android:targetActivity=".MainActivity"
-            android:label="Ever Messages"
+            android:label="SmartDialer Messages"
             android:icon="@mipmap/ic_launcher_sms_purple"
             android:roundIcon="@mipmap/ic_launcher_sms_purple_round"
             android:enabled="false"
@@ -847,7 +847,7 @@
         <activity-alias
             android:name=".SmsLauncherAliasEverSms_Amoled"
             android:targetActivity=".MainActivity"
-            android:label="Ever SMS"
+            android:label="SmartDialer SMS"
             android:icon="@mipmap/ic_launcher_sms_amoled"
             android:roundIcon="@mipmap/ic_launcher_sms_amoled_round"
             android:enabled="false"
@@ -861,7 +861,7 @@
         <activity-alias
             android:name=".SmsLauncherAliasEverMessages_Amoled"
             android:targetActivity=".MainActivity"
-            android:label="Ever Messages"
+            android:label="SmartDialer Messages"
             android:icon="@mipmap/ic_launcher_sms_amoled"
             android:roundIcon="@mipmap/ic_launcher_sms_amoled_round"
             android:enabled="false"
@@ -918,7 +918,7 @@
         <activity-alias
             android:name=".SmsLauncherAliasEverSms_Coral"
             android:targetActivity=".MainActivity"
-            android:label="Ever SMS"
+            android:label="SmartDialer SMS"
             android:icon="@mipmap/ic_launcher_sms_coral"
             android:roundIcon="@mipmap/ic_launcher_sms_coral_round"
             android:enabled="false"
@@ -932,7 +932,7 @@
         <activity-alias
             android:name=".SmsLauncherAliasEverMessages_Coral"
             android:targetActivity=".MainActivity"
-            android:label="Ever Messages"
+            android:label="SmartDialer Messages"
             android:icon="@mipmap/ic_launcher_sms_coral"
             android:roundIcon="@mipmap/ic_launcher_sms_coral_round"
             android:enabled="false"
@@ -989,7 +989,7 @@
         <activity-alias
             android:name=".SmsLauncherAliasEverSms_NeonGreen"
             android:targetActivity=".MainActivity"
-            android:label="Ever SMS"
+            android:label="SmartDialer SMS"
             android:icon="@mipmap/ic_launcher_sms_neon_green"
             android:roundIcon="@mipmap/ic_launcher_sms_neon_green_round"
             android:enabled="false"
@@ -1003,7 +1003,7 @@
         <activity-alias
             android:name=".SmsLauncherAliasEverMessages_NeonGreen"
             android:targetActivity=".MainActivity"
-            android:label="Ever Messages"
+            android:label="SmartDialer Messages"
             android:icon="@mipmap/ic_launcher_sms_neon_green"
             android:roundIcon="@mipmap/ic_launcher_sms_neon_green_round"
             android:enabled="false"
@@ -1060,7 +1060,7 @@
         <activity-alias
             android:name=".SmsLauncherAliasEverSms_Yellow"
             android:targetActivity=".MainActivity"
-            android:label="Ever SMS"
+            android:label="SmartDialer SMS"
             android:icon="@mipmap/ic_launcher_sms_yellow"
             android:roundIcon="@mipmap/ic_launcher_sms_yellow_round"
             android:enabled="false"
@@ -1074,7 +1074,7 @@
         <activity-alias
             android:name=".SmsLauncherAliasEverMessages_Yellow"
             android:targetActivity=".MainActivity"
-            android:label="Ever Messages"
+            android:label="SmartDialer Messages"
             android:icon="@mipmap/ic_launcher_sms_yellow"
             android:roundIcon="@mipmap/ic_launcher_sms_yellow_round"
             android:enabled="false"
@@ -1159,7 +1159,7 @@
         <activity-alias
             android:name=".ContactsLauncherAliasEverContacts"
             android:targetActivity=".MainActivity"
-            android:label="Ever Contacts"
+            android:label="SmartDialer Contacts"
             android:icon="@mipmap/ic_launcher_contacts"
             android:roundIcon="@mipmap/ic_launcher_contacts_round"
             android:enabled="true"
@@ -1230,7 +1230,7 @@
         <activity-alias
             android:name=".ContactsLauncherAliasEverContacts_Google"
             android:targetActivity=".MainActivity"
-            android:label="Ever Contacts"
+            android:label="SmartDialer Contacts"
             android:icon="@mipmap/ic_launcher_contacts_google"
             android:roundIcon="@mipmap/ic_launcher_contacts_google_round"
             android:enabled="false"
@@ -1301,7 +1301,7 @@
         <activity-alias
             android:name=".ContactsLauncherAliasEverContacts_Nothing"
             android:targetActivity=".MainActivity"
-            android:label="Ever Contacts"
+            android:label="SmartDialer Contacts"
             android:icon="@mipmap/ic_launcher_contacts_nothing"
             android:roundIcon="@mipmap/ic_launcher_contacts_nothing_round"
             android:enabled="false"
@@ -1372,7 +1372,7 @@
         <activity-alias
             android:name=".ContactsLauncherAliasEverContacts_BlueContacts"
             android:targetActivity=".MainActivity"
-            android:label="Ever Contacts"
+            android:label="SmartDialer Contacts"
             android:icon="@mipmap/ic_launcher_contacts_blue_contacts"
             android:roundIcon="@mipmap/ic_launcher_contacts_blue_contacts_round"
             android:enabled="false"
@@ -1443,7 +1443,7 @@
         <activity-alias
             android:name=".ContactsLauncherAliasEverContacts_WindowsPhone"
             android:targetActivity=".MainActivity"
-            android:label="Ever Contacts"
+            android:label="SmartDialer Contacts"
             android:icon="@mipmap/ic_launcher_contacts_windows_phone"
             android:roundIcon="@mipmap/ic_launcher_contacts_windows_phone_round"
             android:enabled="false"
@@ -1514,7 +1514,7 @@
         <activity-alias
             android:name=".ContactsLauncherAliasEverContacts_BubbleBlue"
             android:targetActivity=".MainActivity"
-            android:label="Ever Contacts"
+            android:label="SmartDialer Contacts"
             android:icon="@mipmap/ic_launcher_contacts_bubble_blue"
             android:roundIcon="@mipmap/ic_launcher_contacts_bubble_blue_round"
             android:enabled="false"
@@ -1585,7 +1585,7 @@
         <activity-alias
             android:name=".ContactsLauncherAliasEverContacts_Purple"
             android:targetActivity=".MainActivity"
-            android:label="Ever Contacts"
+            android:label="SmartDialer Contacts"
             android:icon="@mipmap/ic_launcher_contacts_purple"
             android:roundIcon="@mipmap/ic_launcher_contacts_purple_round"
             android:enabled="false"
@@ -1656,7 +1656,7 @@
         <activity-alias
             android:name=".ContactsLauncherAliasEverContacts_Amoled"
             android:targetActivity=".MainActivity"
-            android:label="Ever Contacts"
+            android:label="SmartDialer Contacts"
             android:icon="@mipmap/ic_launcher_contacts_amoled"
             android:roundIcon="@mipmap/ic_launcher_contacts_amoled_round"
             android:enabled="false"
@@ -1727,7 +1727,7 @@
         <activity-alias
             android:name=".ContactsLauncherAliasEverContacts_Coral"
             android:targetActivity=".MainActivity"
-            android:label="Ever Contacts"
+            android:label="SmartDialer Contacts"
             android:icon="@mipmap/ic_launcher_contacts_coral"
             android:roundIcon="@mipmap/ic_launcher_contacts_coral_round"
             android:enabled="false"
@@ -1798,7 +1798,7 @@
         <activity-alias
             android:name=".ContactsLauncherAliasEverContacts_NeonGreen"
             android:targetActivity=".MainActivity"
-            android:label="Ever Contacts"
+            android:label="SmartDialer Contacts"
             android:icon="@mipmap/ic_launcher_contacts_neon_green"
             android:roundIcon="@mipmap/ic_launcher_contacts_neon_green_round"
             android:enabled="false"
@@ -1869,7 +1869,7 @@
         <activity-alias
             android:name=".ContactsLauncherAliasEverContacts_Yellow"
             android:targetActivity=".MainActivity"
-            android:label="Ever Contacts"
+            android:label="SmartDialer Contacts"
             android:icon="@mipmap/ic_launcher_contacts_yellow"
             android:roundIcon="@mipmap/ic_launcher_contacts_yellow_round"
             android:enabled="false"

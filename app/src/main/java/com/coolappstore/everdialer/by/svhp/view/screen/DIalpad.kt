@@ -1477,7 +1477,8 @@ fun DialPadContent(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                // Search bar Row with Cross (dismiss) button beside it
+                // Search bar Row — single X lives INSIDE the field (v14.2.3: the
+                // duplicate circular dismiss X beside the field was removed)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
@@ -1540,23 +1541,7 @@ fun DialPadContent(
                         )
                     )
 
-                    if (onDismiss != null) {
-                        Spacer(modifier = Modifier.width(8.dp))
-                        IconButton(
-                            onClick = onDismiss,
-                            modifier = Modifier
-                                .size(48.dp)
-                                .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.surfaceContainerHigh, CircleShape)
-                        ) {
-                            Icon(
-                                Icons.Default.Close,
-                                contentDescription = "Close dialpad",
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                }
+                                    }
 
                 // Number display — below search bar (centered, clean, no cross button beside it)
                 Box(
@@ -2091,24 +2076,7 @@ fun DialPadContent(
                     )
                 )
 
-                if (onDismiss != null) {
-                    Spacer(modifier = Modifier.width(8.dp))
-                    IconButton(
-                        onClick = onDismiss,
-                        modifier = Modifier
-                            .size(48.dp)
-                            .clip(CircleShape)
-                            .background(if (hasCustomBg) (if (isDark) Color.Black.copy(alpha = 0.35f) else Color.White.copy(alpha = 0.65f)) else MaterialTheme.colorScheme.surfaceContainerHigh, CircleShape)
-                            .then(if (hasCustomBg) Modifier.border(0.5.dp, if (isDark) Color.White.copy(alpha = 0.15f) else Color.Black.copy(alpha = 0.12f), CircleShape) else Modifier)
-                    ) {
-                        Icon(
-                            Icons.Default.Close,
-                            contentDescription = "Close dialpad",
-                            tint = if (hasCustomBg) (if (isDark) Color.White else MaterialTheme.colorScheme.onSurfaceVariant) else MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-            }
+                            }
         }
 
         // ── Middle section: results / pills / clipboard (scrollable, fills space) ──
