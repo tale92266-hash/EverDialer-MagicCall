@@ -788,7 +788,7 @@ fun SmsScreen(
                                         color = MaterialTheme.colorScheme.onErrorContainer
                                     )
                                     Text(
-                                        "Tap to grant SMS permissions so Ever Dialer can display your conversations.",
+                                        "Tap to grant SMS permissions so SmartDialer Pro can display your conversations.",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onErrorContainer
                                     )

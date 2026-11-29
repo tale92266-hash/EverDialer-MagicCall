@@ -238,7 +238,7 @@ fun PhonePermissionCard(modifier: Modifier = Modifier) {
     PermissionCard(
         icon = Icons.Rounded.PhoneDisabled,
         title = "Phone permission required",
-        body = "Grant phone state access so Ever Dialer can detect incoming calls accurately.",
+        body = "Grant phone state access so SmartDialer Pro can detect incoming calls accurately.",
         buttonLabel = "Grant",
         isError = false,
         onClick = { launcher.launch(Manifest.permission.READ_PHONE_STATE) },
@@ -333,9 +333,9 @@ fun SystemHapticsNoticeCard(modifier: Modifier = Modifier) {
                     )
                     Text(
                         if (isWorkaroundActive)
-                            "System call vibration is disabled. Ever Dialer is actively routing ring haptics through your device's touch feedback engine, so custom patterns and beat sync vibrate smoothly."
+                            "System call vibration is disabled. SmartDialer Pro is actively routing ring haptics through your device's touch feedback engine, so custom patterns and beat sync vibrate smoothly."
                         else
-                            "For best results, disable your system's default vibration for incoming calls. Otherwise system and Ever Dialer patterns may overlap.",
+                            "For best results, disable your system's default vibration for incoming calls. Otherwise system and SmartDialer Pro patterns may overlap.",
                         style = MaterialTheme.typography.bodySmall,
                         color = if (isWorkaroundActive) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onTertiaryContainer,
                     )

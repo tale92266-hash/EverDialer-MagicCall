@@ -151,7 +151,7 @@ fun HomeScreen(
                                         Box(contentAlignment = Alignment.Center) {
                                             Icon(
                                                 Icons.Default.Tune,
-                                                contentDescription = "Ever Dialer Settings",
+                                                contentDescription = "SmartDialer Pro Settings",
                                                 tint = MaterialTheme.colorScheme.onPrimaryContainer,
                                                 modifier = Modifier.size(22.dp)
                                             )
@@ -421,7 +421,7 @@ fun GlobalSearchPill(onClick: () -> Unit, modifier: Modifier = Modifier) {
                 tint = searchBarFg
             )
             Text(
-                text = "Search in Ever Dialer",
+                text = "Search in SmartDialer Pro",
                 style = MaterialTheme.typography.bodyLarge,
                 color = searchBarFg,
                 maxLines = 1,

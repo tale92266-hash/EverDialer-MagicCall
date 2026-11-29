@@ -214,7 +214,7 @@ fun BlockedNumbersScreen(navigator: DestinationsNavigator) {
                                 }
                                 Spacer(Modifier.height(2.dp))
                                 Text(
-                                    "Direct blocking in Ever Dialer • Takes and syncs numbers with system blocker",
+                                    "Direct blocking in SmartDialer Pro • Takes and syncs numbers with system blocker",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )

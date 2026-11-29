@@ -115,7 +115,7 @@ fun NotificationsSettingsScreen(
                             headline = "Missed Call Notification",
                             supporting = if (missedCallNotification) {
                                 if (missedCallProvider == PreferenceManager.MISSED_CALL_PROVIDER_EVER_DIALER) {
-                                    "Prompted by Ever Dialer notification"
+                                    "Prompted by SmartDialer Pro notification"
                                 } else {
                                     "Prompted by Android System"
                                 }

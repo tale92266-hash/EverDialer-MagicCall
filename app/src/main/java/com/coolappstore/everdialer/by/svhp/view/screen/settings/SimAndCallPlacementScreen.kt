@@ -304,7 +304,7 @@ fun SimAndCallPlacementScreen(
                         )
                         RivoSwitchListItem(
                             headline = "Missed Call Notification",
-                            supporting = if (missedCallNotification) "Showing missed call notifications through Ever Dialer" else "Missed call notifications disabled in Ever Dialer",
+                            supporting = if (missedCallNotification) "Showing missed call notifications through SmartDialer Pro" else "Missed call notifications disabled in SmartDialer Pro",
                             leadingIcon = Icons.AutoMirrored.Filled.CallMissed,
                             iconContainerColor = ColorRed,
                             checked = missedCallNotification,

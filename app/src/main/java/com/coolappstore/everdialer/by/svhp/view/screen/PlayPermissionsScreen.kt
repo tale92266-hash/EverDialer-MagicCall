@@ -175,7 +175,7 @@ fun PlayPermissionsScreen(
             PermissionItemState(
                 icon = Icons.Outlined.PhoneAndroid,
                 label = "Default Phone App",
-                description = "Sets Ever Dialer as your device's default dialer for seamless in-call management.",
+                description = "Sets SmartDialer Pro as your device's default dialer for seamless in-call management.",
                 granted = defaultDialerGranted,
                 onClick = { onRequestDefaultDialer() }
             ),

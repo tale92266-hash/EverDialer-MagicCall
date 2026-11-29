@@ -319,8 +319,7 @@ private fun RecordingMenuAppearanceSection(preferences: AppPreferences, updateTr
     SettingsSection(title = "Appearance", icon = Icons.Outlined.Palette) {
         ToggleListItem(
             label = "Show Recording Menu Below Updates",
-            description = "Normally the Call Recording menu sits below Fake Calls in Ever " +
-                "Dialer's Settings. Turn this on to move it up near the top, right below " +
+            description = "Normally the Call Recording menu sits below Fake Calls in SmartDialer Pro's Settings. Turn this on to move it up near the top, right below " +
                 "Updates, under its own \"Call Recording\" heading.",
             checked = showBelowUpdates,
             onCheckedChange = { actions.setShowRecordingMenuBelowUpdatesEnabled(it) }

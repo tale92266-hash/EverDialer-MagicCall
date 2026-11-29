@@ -453,7 +453,7 @@ fun MagicCallSheet(
             title = { Text(text = "Save this call to the call log?") },
             text = {
                 Text(
-                    text = "A Magic Call is only written to the call log when Ever Dialer is the " +
+                    text = "A Magic Call is only written to the call log when SmartDialer Pro is the " +
                         "default dialer (or has call log permission). You can still start the " +
                         "call now — it just will not appear in the call log."
                 )
