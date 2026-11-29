@@ -93,6 +93,11 @@ fun AppNavigationScreen(openSettingsDirectly: Boolean = false) {
     var webViewEnableDownloads by remember { mutableStateOf(false) }
     var webViewBottomPadding by remember { mutableStateOf(24) } // dp value
 
+    // ── First-launch welcome dialog (local only; restored — it was removed
+    // together with the auto-update block in v14.2.2, leaving its use below
+    // unresolved) ──────────────────────────────────────────────────────────
+    var showWelcomeDialog by remember { mutableStateOf(!preferences.isWelcomeShown()) }
+
     val goBack: () -> Unit = {
         // When this Activity was launched to jump straight to Settings (Ever Dialer's
         // Recordings tab → gear icon), there is no "Home" screen of this module to fall back
