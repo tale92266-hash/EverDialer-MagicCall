@@ -11,11 +11,9 @@ pluginManagement {
         gradlePluginPortal()
     }
 }
-// NOTE (Magic Call fork): the foojay-resolver-convention settings plugin was
-// removed — the CI run failed resolving it from the plugin portal, and it is
-// only needed to auto-download JDK toolchains. CI installs JDK 21 explicitly
-// (actions/setup-java) and JAVA_HOME points at it, so Gradle's local
-// toolchain detection finds JDK 21 without the plugin.
+plugins {
+    id 'org.gradle.toolchains.foojay-resolver-convention' version '1.0.0'
+}
 dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
