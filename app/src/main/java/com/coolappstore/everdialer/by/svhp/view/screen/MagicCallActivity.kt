@@ -517,24 +517,45 @@ private fun MagicCallScreenContent(
     // v14.2.1: the screen is a Box so the DTMF keypad can be a bottom
     // OVERLAY (same as the real CallActivity) instead of an inline grid
     // that pushed the controls off-screen and clipped the * 0 # row.
-    // v14.2.2: notch / safe-area insets — the real CallActivity's exact
-    // approach (frozen status-bar + nav-bar heights, snapshotted once so
-    // window-flag changes mid-call can't shift the layout). The top inset
-    // is max(status bar, display cutout) so the "Magic Call (Outgoing)"
-    // title, status text and avatar can never sit under the notch on any
-    // device. Applied to the content Column only — the keypad overlay
-    // keeps its own navigationBarsPadding.
-    val topInset = with(LocalDensity.current) {
+    // v14.2.2: notch / safe-area insets — max(status bar, display cutout)
+    // + 32dp, frozen once with remember.
+    // v14.2.4 — WHY v14.2.2 DID NOT WORK (root cause, measured from Sam's
+    // 20:32 IST screenshot, not guessed): the "frozen" value was frozen at
+    // ZERO. `remember { topInset }` snapshots WindowInsets at the FIRST
+    // composition, and at first composition the AndroidComposeView has
+    // usually NOT yet received the WindowInsets dispatch, so
+    // statusBars.getTop() / displayCutout.getTop() both return 0 — and
+    // remember (no keys) never re-reads, so the zero stuck for the whole
+    // call. Proof from the screenshot (924x2048 file, iQOO Z10 5G):
+    // status-bar icons end ~y=65px, the "Magic Call (Outgoing)" title
+    // starts at y=81px = ~95 physical px = ~35dp — exactly the static
+    // 32dp padding + ~0 inset, NOT 32dp + ~28dp inset (~60dp) as the
+    // v14.2.2 comment claimed. The real CallActivity has the SAME frozen
+    // pattern (lines 2744-2745) but is masked by the 100-180dp FIXED top
+    // padding on its caller-info Column — the Magic Call screen copied
+    // the freeze but not the big fixed offset, so it alone showed the bug.
+    // FIX: read the insets LIVE (no remember). Compose WindowInsets are
+    // observable state — reading them in composition subscribes the
+    // composable, so when the real insets arrive a frame later the
+    // padding recomposes to the correct value. Plus a 20dp extra gap
+    // below the inset, and a 28dp floor on the inset itself so even a
+    // device/OEM that reports a 0 cutout still clears the status bar.
+    // Title top ends up at ~48dp (28 inset + 20 gap) — clear of the
+    // centred punch-hole with a visible gap. Same live-read fix for the
+    // bottom inset (it had the identical freeze bug — the End button was
+    // sitting on the gesture bar). The keypad overlay already used the
+    // live navigationBarsPadding() modifier and is untouched.
+    val liveTopInset = with(LocalDensity.current) {
         maxOf(
             WindowInsets.statusBars.getTop(this),
             WindowInsets.displayCutout.getTop(this)
         ).toDp()
     }
-    val bottomInset = with(LocalDensity.current) {
+    val liveBottomInset = with(LocalDensity.current) {
         WindowInsets.navigationBars.getBottom(this).toDp()
     }
-    val frozenTopInset = remember { topInset }
-    val frozenBottomInset = remember { bottomInset }
+    // Floor: never trust a 0 inset — 28dp is a normal status-bar height.
+    val safeTopInset = maxOf(liveTopInset, 28.dp)
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -543,7 +564,7 @@ private fun MagicCallScreenContent(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = 24.dp).padding(top = 32.dp + frozenTopInset, bottom = 32.dp + frozenBottomInset),
+            .padding(horizontal = 24.dp).padding(top = 20.dp + safeTopInset, bottom = 32.dp + liveBottomInset),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(
