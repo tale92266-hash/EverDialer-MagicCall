@@ -1,0 +1,620 @@
+/*
+ * Ever Dialer - Magic Call (Outgoing).
+ *
+ * Copyright (C) 2026 Hari Prabhu and Ever Dialer contributors
+ * (https://github.com/hari161008/Ever-Dialer)
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * The fake outgoing-call screen. This is NOT the real InCallActivity and
+ * touches no Telecom state: it only looks like a call. Phases:
+ * Calling (1-2s) -> Ringing (2-3 rings, ringtone on the speaker) ->
+ * Ongoing (timer, auto-cut at the chosen duration). Ending early counts
+ * as missed. Back / Home never ends the call — the Return-to-call banner
+ * in MainActivity and the ongoing notification bring the user back.
+ */
+
+package com.coolappstore.everdialer.by.svhp.view.screen
+
+import android.content.Context
+import android.content.Intent
+import android.media.AudioAttributes
+import android.media.AudioManager
+import android.media.MediaPlayer
+import android.media.RingtoneManager
+import android.media.ToneGenerator
+import android.os.Build
+import android.os.Bundle
+import android.view.WindowManager
+import android.widget.Toast
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.addCallback
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CallEnd
+import androidx.compose.material.icons.filled.Dialpad
+import androidx.compose.material.icons.filled.FiberManualRecord
+import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.MicOff
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PersonAdd
+import androidx.compose.material.icons.filled.VolumeUp
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.lifecycleScope
+import com.coolappstore.everdialer.by.svhp.controller.util.DialpadTonePlayer
+import com.coolappstore.everdialer.by.svhp.controller.util.DialpadToneStyle
+import com.coolappstore.everdialer.by.svhp.controller.util.MagicCallAmbient
+import com.coolappstore.everdialer.by.svhp.controller.util.MagicCallAmbientPreset
+import com.coolappstore.everdialer.by.svhp.controller.util.MagicCallLogWriter
+import com.coolappstore.everdialer.by.svhp.controller.util.MagicCallNotifications
+import com.coolappstore.everdialer.by.svhp.controller.util.MagicCallPhase
+import com.coolappstore.everdialer.by.svhp.controller.util.MagicCallSession
+import com.coolappstore.everdialer.by.svhp.controller.util.MagicCallTarget
+import com.coolappstore.everdialer.by.svhp.controller.util.PreferenceManager
+import com.coolappstore.everdialer.by.svhp.view.components.RivoAvatar
+import com.coolappstore.everdialer.by.svhp.view.theme.Rivo4Theme
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlin.random.Random
+
+class MagicCallActivity : ComponentActivity() {
+
+    companion object {
+        const val EXTRA_NUMBER = "magic_call_number"
+        const val EXTRA_DISPLAY_NAME = "magic_call_display_name"
+        const val EXTRA_PHOTO_URI = "magic_call_photo_uri"
+        const val EXTRA_DURATION_SEC = "magic_call_duration_sec"
+        const val EXTRA_SIM_SLOT = "magic_call_sim_slot"
+        const val EXTRA_SIM_LABEL = "magic_call_sim_label"
+        const val EXTRA_SIM_COLOR = "magic_call_sim_color"
+        const val EXTRA_SIM_HANDLE_ID = "magic_call_sim_handle_id"
+        const val EXTRA_SIM_COMPONENT = "magic_call_sim_component"
+    }
+
+    private var ringtonePlayer: MediaPlayer? = null
+    private var toneGenerator: ToneGenerator? = null
+    @Volatile
+    private var finishing = false
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+            setShowWhenLocked(true)
+            setTurnScreenOn(true)
+        } else {
+            @Suppress("DEPRECATION")
+            window.addFlags(
+                WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or
+                    WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON
+            )
+        }
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+
+        // Back / Home never ends a Magic Call — it only leaves the screen.
+        onBackPressedDispatcher.addCallback(this) { moveTaskToBack(true) }
+
+        initFromIntent(intent)
+        if (MagicCallSession.state.value == null) {
+            finish()
+            return
+        }
+
+        setContent {
+            Rivo4Theme {
+                MagicCallScreenContent(
+                    onEnd = { finishCall(completed = false) },
+                    onUnavailable = { label ->
+                        Toast.makeText(this, "$label is not available in a Magic Call", Toast.LENGTH_SHORT).show()
+                    }
+                )
+            }
+        }
+
+        lifecycleScope.launch { runPhaseMachine() }
+        lifecycleScope.launch {
+            // React to notification actions (End / Mute / Speaker) and refresh
+            // the notification when mute/speaker state changes.
+            var lastNotified = ""
+            MagicCallSession.state.collect { state ->
+                if (state == null) return@collect
+                val key = "${state.phase}|${state.muted}|${state.speaker}"
+                if (key != lastNotified) {
+                    lastNotified = key
+                    if (state.phase != MagicCallPhase.ENDED) {
+                        MagicCallNotifications.show(this@MagicCallActivity, state)
+                    }
+                }
+                if (state.phase == MagicCallPhase.ENDED) {
+                    finishCall(completed = state.completed)
+                }
+            }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        // A fresh start while an old instance is still around (singleInstance).
+        if (MagicCallSession.state.value == null) {
+            initFromIntent(intent)
+            if (MagicCallSession.state.value != null) {
+                lifecycleScope.launch { runPhaseMachine() }
+            }
+        }
+    }
+
+    override fun onDestroy() {
+        stopRingtone()
+        MagicCallAmbient.stop()
+        if (!finishing) {
+            // Activity died without a clean end (system kill etc.) — clear the
+            // session so no stale banner/notification survives.
+            MagicCallNotifications.cancel(this)
+            MagicCallSession.clear()
+        }
+        super.onDestroy()
+    }
+
+    private fun initFromIntent(intent: Intent) {
+        val number = intent.getStringExtra(EXTRA_NUMBER).orEmpty()
+        val durationSec = intent.getIntExtra(EXTRA_DURATION_SEC, 0)
+        if (number.isBlank() || durationSec <= 0) return
+        val target = MagicCallTarget(
+            number = number,
+            displayName = intent.getStringExtra(EXTRA_DISPLAY_NAME),
+            photoUri = intent.getStringExtra(EXTRA_PHOTO_URI),
+            simSlot = intent.getIntExtra(EXTRA_SIM_SLOT, 0),
+            simLabel = intent.getStringExtra(EXTRA_SIM_LABEL) ?: "SIM 1",
+            simColorInt = intent.getIntExtra(EXTRA_SIM_COLOR, PreferenceManager.DEFAULT_SIM1_COLOR),
+            simHandleId = intent.getStringExtra(EXTRA_SIM_HANDLE_ID),
+            simComponentName = intent.getStringExtra(EXTRA_SIM_COMPONENT)
+        )
+        MagicCallSession.start(target, durationSec)
+    }
+
+    /** Calling (1-2s) -> Ringing (2-3 rings, 6-9s) -> Ongoing (timer, auto-cut). */
+    private suspend fun runPhaseMachine() {
+        val state = MagicCallSession.state.value ?: return
+        delay(Random.nextLong(1000, 2001))
+        if (finishing) return
+        MagicCallSession.setPhase(MagicCallPhase.RINGING)
+        MagicCallNotifications.show(this, MagicCallSession.state.value ?: return)
+        startRingtone()
+        val rings = Random.nextInt(2, 4) // 2-3 rings
+        repeat(rings) {
+            delay(3000)
+            if (finishing) return
+        }
+        stopRingtone()
+        if (finishing) return
+        val connectedAt = System.currentTimeMillis()
+        MagicCallSession.setConnected(connectedAt)
+        val prefs = PreferenceManager(this)
+        val ambient = prefs.getString(PreferenceManager.KEY_MAGIC_CALL_AMBIENT, MagicCallAmbientPreset.TRAFFIC)
+            ?: MagicCallAmbientPreset.TRAFFIC
+        MagicCallAmbient.start(ambient)
+        MagicCallNotifications.show(this, MagicCallSession.state.value ?: return)
+        // Timer: connected time counts toward the chosen duration.
+        while (true) {
+            delay(1000)
+            if (finishing) return
+            val current = MagicCallSession.state.value ?: return
+            if (current.phase != MagicCallPhase.ONGOING) return
+            val elapsed = ((System.currentTimeMillis() - current.connectedAtMs) / 1000).toInt()
+            MagicCallSession.setElapsed(elapsed)
+            if (elapsed >= current.targetDurationSec) {
+                finishCall(completed = true)
+                return
+            }
+        }
+    }
+
+    private fun startRingtone() {
+        stopRingtone()
+        try {
+            val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)
+            if (uri != null) {
+                val player = MediaPlayer().apply {
+                    setDataSource(this@MagicCallActivity, uri)
+                    setAudioAttributes(
+                        AudioAttributes.Builder()
+                            .setUsage(AudioAttributes.USAGE_MEDIA)
+                            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                            .build()
+                    )
+                    isLooping = true
+                    prepare()
+                }
+                // Full volume on the media/speaker path (same choice as SmartDialer2 v2).
+                val am = getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+                try {
+                    am?.setStreamVolume(
+                        AudioManager.STREAM_MUSIC,
+                        am.getStreamMaxVolume(AudioManager.STREAM_MUSIC),
+                        0
+                    )
+                } catch (_: Exception) {
+                }
+                player.start()
+                ringtonePlayer = player
+                return
+            }
+        } catch (_: Exception) {
+            stopRingtone()
+        }
+        // Fallback when the device has no ringtone set: a repeating ring tone.
+        try {
+            val gen = ToneGenerator(AudioManager.STREAM_MUSIC, 100)
+            toneGenerator = gen
+            lifecycleScope.launch {
+                while (toneGenerator != null && !finishing) {
+                    try {
+                        gen.startTone(ToneGenerator.TONE_SUP_RINGTONE, 2500)
+                    } catch (_: Exception) {
+                    }
+                    delay(3000)
+                }
+            }
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun stopRingtone() {
+        try {
+            ringtonePlayer?.stop()
+        } catch (_: Exception) {
+        }
+        try {
+            ringtonePlayer?.release()
+        } catch (_: Exception) {
+        }
+        ringtonePlayer = null
+        try {
+            toneGenerator?.release()
+        } catch (_: Exception) {
+        }
+        toneGenerator = null
+    }
+
+    /**
+     * Ends the call once: stops sound, writes the real call-log entry,
+     * shows the missed notification when ended early, then closes.
+     * Manual end before the full duration counts as missed.
+     */
+    private fun finishCall(completed: Boolean) {
+        if (finishing) return
+        finishing = true
+        val state = MagicCallSession.state.value
+        if (state == null) {
+            finish()
+            return
+        }
+        // Mark ended first so the state collector does not re-enter here.
+        MagicCallSession.end(completed)
+        stopRingtone()
+        MagicCallAmbient.stop()
+        MagicCallNotifications.cancel(this)
+        val finalState = MagicCallSession.state.value ?: state
+        lifecycleScope.launch(Dispatchers.IO) {
+            val prefs = PreferenceManager(this@MagicCallActivity)
+            val result = try {
+                MagicCallLogWriter.write(this@MagicCallActivity, prefs, finalState)
+            } catch (_: Exception) {
+                MagicCallLogWriter.Result(written = false, wasMissed = !completed)
+            }
+            withContext(Dispatchers.Main) {
+                if (!result.written) {
+                    Toast.makeText(
+                        this@MagicCallActivity,
+                        "Call log not saved — set Ever Dialer as default dialer or grant call log permission",
+                        Toast.LENGTH_LONG
+                    ).show()
+                } else if (result.wasMissed) {
+                    MagicCallNotifications.showMissed(this@MagicCallActivity, finalState)
+                }
+                MagicCallSession.clear()
+                finish()
+            }
+        }
+    }
+}
+
+private fun formatMagicTimer(seconds: Int): String {
+    val m = seconds / 60
+    val s = seconds % 60
+    return "%02d:%02d".format(m, s)
+}
+
+@Composable
+private fun MagicCallControlButton(
+    icon: ImageVector,
+    label: String,
+    active: Boolean,
+    onClick: () -> Unit
+) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier.clickable(onClick = onClick)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(60.dp)
+                .clip(CircleShape)
+                .background(
+                    if (active) MaterialTheme.colorScheme.primaryContainer
+                    else MaterialTheme.colorScheme.surfaceContainerHigh
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                icon,
+                contentDescription = label,
+                tint = if (active) MaterialTheme.colorScheme.onPrimaryContainer
+                else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(26.dp)
+            )
+        }
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+@Composable
+private fun MagicCallScreenContent(
+    onEnd: () -> Unit,
+    onUnavailable: (String) -> Unit
+) {
+    val context = LocalContext.current
+    val state by MagicCallSession.state.collectAsState()
+    val current = state
+    if (current == null) {
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Text(text = "No active Magic Call", style = MaterialTheme.typography.bodyLarge)
+        }
+        return
+    }
+    var keypadVisible by remember { mutableStateOf(false) }
+    val prefs = remember { PreferenceManager(context) }
+    val ambientLabel = remember {
+        MagicCallAmbientPreset.label(
+            prefs.getString(PreferenceManager.KEY_MAGIC_CALL_AMBIENT, MagicCallAmbientPreset.TRAFFIC)
+                ?: MagicCallAmbientPreset.TRAFFIC
+        )
+    }
+    val statusText = when (current.phase) {
+        MagicCallPhase.CALLING -> "Calling…"
+        MagicCallPhase.RINGING -> "Ringing…"
+        MagicCallPhase.ONGOING -> formatMagicTimer(current.elapsedSec)
+        MagicCallPhase.ENDED -> "Call ended"
+    }
+    val statusCaption = when (current.phase) {
+        MagicCallPhase.ONGOING -> "Ongoing Call  •  Magic Call"
+        else -> "Magic Call (Outgoing)"
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.surface)
+            .padding(horizontal = 24.dp, vertical = 32.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(
+            text = statusCaption,
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        Text(
+            text = statusText,
+            style = MaterialTheme.typography.displaySmall,
+            fontWeight = FontWeight.Bold,
+            textAlign = TextAlign.Center
+        )
+        Spacer(modifier = Modifier.height(28.dp))
+        RivoAvatar(
+            name = current.displayName?.takeIf { it.isNotBlank() } ?: current.number,
+            photoUri = current.photoUri,
+            modifier = Modifier.size(120.dp),
+            size = 120.dp
+        )
+        Spacer(modifier = Modifier.height(20.dp))
+        Text(
+            text = current.displayName?.takeIf { it.isNotBlank() } ?: current.number,
+            style = MaterialTheme.typography.headlineMedium,
+            fontWeight = FontWeight.Bold,
+            textAlign = TextAlign.Center
+        )
+        if (!current.displayName.isNullOrBlank()) {
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = current.number,
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center
+            )
+        }
+        Spacer(modifier = Modifier.height(16.dp))
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            SimCardIconWithNumber(
+                simSlotNumber = "${current.simSlot + 1}",
+                tint = Color(current.simColorInt),
+                isLarge = false
+            )
+            Text(
+                text = current.simLabel,
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        Spacer(modifier = Modifier.height(8.dp))
+        Text(
+            text = "Ambient: $ambientLabel",
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(modifier = Modifier.weight(1f))
+
+        if (keypadVisible) {
+            if (current.dtmfDigits.isNotEmpty()) {
+                Text(
+                    text = current.dtmfDigits,
+                    style = MaterialTheme.typography.headlineSmall,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+            }
+            LazyVerticalGrid(
+                columns = GridCells.Fixed(3),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(240.dp)
+            ) {
+                items(listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "*", "0", "#")) { digit ->
+                    Box(
+                        modifier = Modifier
+                            .size(64.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                            .clickable {
+                                MagicCallSession.appendDtmf(digit)
+                                try {
+                                    DialpadTonePlayer.play(context, digit, DialpadToneStyle.STANDARD)
+                                } catch (_: Exception) {
+                                }
+                            },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(text = digit, fontSize = 24.sp, fontWeight = FontWeight.Medium)
+                    }
+                }
+            }
+            Spacer(modifier = Modifier.height(16.dp))
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceEvenly
+        ) {
+            MagicCallControlButton(
+                icon = if (current.muted) Icons.Default.MicOff else Icons.Default.Mic,
+                label = "Mute",
+                active = current.muted,
+                onClick = { MagicCallSession.toggleMute() }
+            )
+            MagicCallControlButton(
+                icon = Icons.Default.VolumeUp,
+                label = "Speaker",
+                active = current.speaker,
+                onClick = { MagicCallSession.toggleSpeaker() }
+            )
+            MagicCallControlButton(
+                icon = Icons.Default.Dialpad,
+                label = "Keypad",
+                active = keypadVisible,
+                onClick = { keypadVisible = !keypadVisible }
+            )
+        }
+        Spacer(modifier = Modifier.height(16.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceEvenly
+        ) {
+            MagicCallControlButton(
+                icon = Icons.Default.PersonAdd,
+                label = "Add call",
+                active = false,
+                onClick = { onUnavailable("Add call") }
+            )
+            MagicCallControlButton(
+                icon = Icons.Default.Pause,
+                label = "Hold",
+                active = false,
+                onClick = { onUnavailable("Hold") }
+            )
+            MagicCallControlButton(
+                icon = Icons.Default.FiberManualRecord,
+                label = "Record",
+                active = false,
+                onClick = { onUnavailable("Record") }
+            )
+        }
+        Spacer(modifier = Modifier.height(28.dp))
+        Button(
+            onClick = onEnd,
+            colors = ButtonDefaults.buttonColors(
+                containerColor = MaterialTheme.colorScheme.error,
+                contentColor = Color.White
+            ),
+            modifier = Modifier.size(76.dp),
+            shape = CircleShape,
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)
+        ) {
+            Icon(
+                Icons.Default.CallEnd,
+                contentDescription = "End call",
+                modifier = Modifier.size(36.dp)
+            )
+        }
+        Spacer(modifier = Modifier.height(8.dp))
+        Text(
+            text = "End",
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}

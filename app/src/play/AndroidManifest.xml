@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- Google Play Policy: remove exact alarm declaration -->
+    <uses-permission
+        android:name="android.permission.USE_EXACT_ALARM"
+        tools:node="remove" />
+
+    <!-- Google Play Policy: remove unused audio recording permission -->
+    <uses-permission
+        android:name="android.permission.RECORD_AUDIO"
+        tools:node="remove" />
+
+    <!-- Google Play Policy: mark implied hardware features as optional to maximize device availability -->
+    <uses-feature
+        android:name="android.hardware.wifi"
+        android:required="false" />
+    <uses-feature
+        android:name="android.hardware.bluetooth"
+        android:required="false" />
+
+    <application>
+        <!-- Google Play Policy: remove GitHub update checker receiver in Play build -->
+        <receiver
+            android:name="com.coolappstore.everdialer.by.svhp.controller.util.UpdateNotificationReceiver"
+            tools:node="remove" />
+    </application>
+
+</manifest>
