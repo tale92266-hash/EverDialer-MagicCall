@@ -15,6 +15,7 @@ package com.coolappstore.everdialer.by.svhp.controller.util
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import java.util.concurrent.atomic.AtomicBoolean
 
 /** Phases of a Magic Call, mirroring the real outgoing-call flow. */
 enum class MagicCallPhase { CALLING, RINGING, ONGOING, ENDED }
@@ -54,7 +55,19 @@ object MagicCallSession {
     private val _state = MutableStateFlow<MagicCallState?>(null)
     val state: StateFlow<MagicCallState?> = _state.asStateFlow()
 
+    /**
+     * End-of-call cleanup gate (v14.2.3): the log write + missed notification
+     * must happen EXACTLY ONCE per call, but two owners can observe ENDED —
+     * the Activity's finishCall and the foreground service. Whoever claims
+     * first does the write; the other skips it. Reset on every start/clear.
+     */
+    private val endCleanupClaimed = AtomicBoolean(false)
+
+    /** Returns true only for the first caller after a start; false after that. */
+    fun tryClaimEndCleanup(): Boolean = endCleanupClaimed.compareAndSet(false, true)
+
     fun start(target: MagicCallTarget, durationSec: Int) {
+        endCleanupClaimed.set(false)
         _state.value = MagicCallState(
             number = target.number,
             displayName = target.displayName,
@@ -104,6 +117,7 @@ object MagicCallSession {
     }
 
     fun clear() {
+        endCleanupClaimed.set(false)
         _state.value = null
     }
 }

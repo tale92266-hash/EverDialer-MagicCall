@@ -40,19 +40,33 @@ object MagicCallNotifications {
     const val ACTION_MUTE = "com.coolappstore.everdialer.by.svhp.MAGIC_CALL_MUTE"
     const val ACTION_SPEAKER = "com.coolappstore.everdialer.by.svhp.MAGIC_CALL_SPEAKER"
 
+    /**
+     * Creates (or upgrades) the channel. v14.2.3: IMPORTANCE_DEFAULT, not
+     * LOW — Sam's phone (Vivo/Funtouch) suppresses LOW-importance
+     * notifications, so the ongoing call never appeared in the shade and
+     * had no status-bar icon. A channel already created as LOW is NOT
+     * upgraded by createNotificationChannel, so delete + recreate it when
+     * its importance is below DEFAULT. The channel stays silent (no sound
+     * / vibration) because the Activity plays the ringtone itself — a
+     * DEFAULT channel with a null sound is visible but quiet, exactly
+     * like a real ongoing call.
+     */
     fun ensureChannel(context: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         try {
             val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-            if (nm.getNotificationChannel(CHANNEL_ID) != null) return
+            val existing = nm.getNotificationChannel(CHANNEL_ID)
+            if (existing != null && existing.importance >= NotificationManager.IMPORTANCE_DEFAULT) return
+            if (existing != null) nm.deleteNotificationChannel(CHANNEL_ID)
             val channel = NotificationChannel(
                 CHANNEL_ID,
                 "Magic Call",
-                NotificationManager.IMPORTANCE_LOW
+                NotificationManager.IMPORTANCE_DEFAULT
             ).apply {
                 description = "Ongoing Magic Call (simulated outgoing call)"
                 setSound(null, null)
                 enableVibration(false)
+                lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
             }
             nm.createNotificationChannel(channel)
         } catch (_: Exception) {
@@ -79,11 +93,14 @@ object MagicCallNotifications {
         )
     }
 
-    /** Shows / updates the ongoing-call notification for [state]. */
-    fun show(context: Context, state: MagicCallState) {
+    /**
+     * Builds the ongoing-call notification for [state], or null on failure.
+     * Split out of show() in v14.2.3 so the foreground service can post
+     * the exact same notification via startForeground().
+     */
+    fun build(context: Context, state: MagicCallState): android.app.Notification? {
         ensureChannel(context)
-        try {
-            val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        return try {
             val displayName = state.displayName?.takeIf { it.isNotBlank() } ?: state.number
             val person = Person.Builder().setName(displayName).build()
             val status = when (state.phase) {
@@ -123,7 +140,18 @@ object MagicCallNotifications {
             if (state.phase == MagicCallPhase.ONGOING && state.connectedAtMs > 0L) {
                 builder.setUsesChronometer(true).setWhen(state.connectedAtMs)
             }
-            nm.notify(NOTIFICATION_ID, builder.build())
+            builder.build()
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    /** Shows / updates the ongoing-call notification for [state]. */
+    fun show(context: Context, state: MagicCallState) {
+        ensureChannel(context)
+        try {
+            val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            build(context, state)?.let { nm.notify(NOTIFICATION_ID, it) }
         } catch (_: Exception) {
         }
     }

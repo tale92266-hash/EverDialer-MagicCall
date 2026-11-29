@@ -16,7 +16,6 @@ object AppFeatures {
     val showAndroid14WelcomeDialog: Boolean = false
     val installedBuildName: String = "Play"
     val isFdroidOrPlay: Boolean = true
-    val isDonationAvailable: Boolean = false
     val isPlayStore: Boolean = true
 
     fun init(application: Application) {}

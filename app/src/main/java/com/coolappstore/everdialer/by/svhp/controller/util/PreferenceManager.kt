@@ -1505,6 +1505,11 @@ class PreferenceManager(context: Context) {
         const val KEY_MAGIC_CALL_USED               = "magic_call_used_durations"
         // Magic Call — last finished call, for Settings > Magic Call (JSON)
         const val KEY_MAGIC_CALL_LAST               = "magic_call_last"
+        // Magic Call — SIM chosen in the Magic Call sheet (slot int, unset = -1).
+        // v14.2.3 (Sam's order): the sheet has SIM 1 / SIM 2 chips; the choice
+        // persists here and is used FIRST when resolving the call SIM. This is
+        // a DEDICATED key — never overwrite KEY_DEFAULT_SIM with it.
+        const val KEY_MAGIC_CALL_SIM                = "magic_call_sim"
         // Default Message app for the incoming-call screen's Message quick action.
         // Values: "calling_card" (default), "sms", "whatsapp", "telegram", "ask"
         const val KEY_DEFAULT_MESSAGE_APP = "default_message_app"

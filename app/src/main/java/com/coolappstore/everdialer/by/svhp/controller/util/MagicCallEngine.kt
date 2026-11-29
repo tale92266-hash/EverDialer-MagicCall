@@ -152,15 +152,27 @@ object MagicCallEngine {
 
     /**
      * Resolves which SIM to DISPLAY (and write to the log). The fake call
-     * never uses a real SIM — this is display/log realism only, honouring
-     * the user's default-SIM setting. "Ask every time" (0) cannot pop a
-     * picker mid-sheet, so it falls back to the last-used SIM, else SIM 1.
+     * never uses a real SIM — this is display/log realism only.
+     *
+     * Precedence (v14.2.3, Sam's order — the sheet has SIM 1 / SIM 2 chips):
+     * 1. [simSlotOverride] (>= 0) — the chip the user just tapped in the sheet.
+     * 2. The saved Magic Call SIM ([PreferenceManager.KEY_MAGIC_CALL_SIM],
+     *    slot int, -1 = unset) — the sheet persists every tap immediately,
+     *    so the last chosen SIM sticks for the next fake call too.
+     * 3. The old logic: KEY_DEFAULT_SIM (1 = SIM 1, 2 = SIM 2, 3 = from call
+     *    log, 0 = ask every time -> last used, else SIM 1).
+     * KEY_DEFAULT_SIM is NEVER overwritten by the Magic Call choice.
      */
-    fun resolveTarget(context: Context, prefs: PreferenceManager, number: String, displayName: String?, photoUri: String?): MagicCallTarget {
+    fun resolveTarget(context: Context, prefs: PreferenceManager, number: String, displayName: String?, photoUri: String?, simSlotOverride: Int = -1): MagicCallTarget {
         val accounts = try {
             getOrderedSimAccounts(context)
         } catch (_: Exception) {
             emptyList()
+        }
+        val savedMagicSim = try {
+            prefs.getInt(PreferenceManager.KEY_MAGIC_CALL_SIM, -1)
+        } catch (_: Exception) {
+            -1
         }
         val defaultSim = try {
             prefs.getInt(PreferenceManager.KEY_DEFAULT_SIM, 0)
@@ -172,18 +184,22 @@ object MagicCallEngine {
         } catch (_: Exception) {
             0
         }
-        val wantedSlot = when (defaultSim) {
-            1 -> 0
-            2 -> 1
-            3 -> when (lastUsed) { // "SIM from call log" — best effort: last used
+        val wantedSlot = when {
+            simSlotOverride >= 0 && accounts.any { it.slotIndex == simSlotOverride } -> simSlotOverride
+            savedMagicSim >= 0 && accounts.any { it.slotIndex == savedMagicSim } -> savedMagicSim
+            else -> when (defaultSim) {
                 1 -> 0
                 2 -> 1
-                else -> 0
-            }
-            else -> when (lastUsed) { // 0 = ask every time -> last used, else SIM 1
-                1 -> 0
-                2 -> 1
-                else -> 0
+                3 -> when (lastUsed) { // "SIM from call log" — best effort: last used
+                    1 -> 0
+                    2 -> 1
+                    else -> 0
+                }
+                else -> when (lastUsed) { // 0 = ask every time -> last used, else SIM 1
+                    1 -> 0
+                    2 -> 1
+                    else -> 0
+                }
             }
         }
         val account = accounts.find { it.slotIndex == wantedSlot }
@@ -201,8 +217,19 @@ object MagicCallEngine {
         )
     }
 
-    /** Starts the fake in-call screen. Callers must have validated [number] first. */
+    /**
+     * Starts the fake in-call screen. Callers must have validated [number] first.
+     *
+     * v14.2.3 (Sam's order — Back must not kill the call): the session is
+     * started HERE, before the Activity exists, and the foreground service
+     * is started immediately — so the session + ongoing notification exist
+     * independently of the Activity. If the system later kills the
+     * backgrounded Activity, the service keeps the call alive and the
+     * Return-to-call banner + notification still work.
+     */
     fun startMagicCall(context: Context, target: MagicCallTarget, durationSec: Int) {
+        MagicCallSession.start(target, durationSec)
+        MagicCallService.start(context)
         val intent = Intent(context, MagicCallActivity::class.java).apply {
             putExtra(MagicCallActivity.EXTRA_NUMBER, target.number)
             putExtra(MagicCallActivity.EXTRA_DISPLAY_NAME, target.displayName)

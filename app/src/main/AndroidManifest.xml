@@ -45,6 +45,11 @@
         tools:replace="android:maxSdkVersion" />
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
+    <!-- v14.2.2 local-only: a library (Coil) merges ACCESS_NETWORK_STATE in;
+         nothing in the app reads network state anymore (UpdateChecker/PcSync
+         deleted, no ConnectivityManager use), so strip it at merge time. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"
+        tools:node="remove" />
     <uses-permission
         android:name="android.permission.QUERY_ALL_PACKAGES"
         tools:node="remove"/>
@@ -240,6 +245,10 @@
             </intent-filter>
         </activity>
 
+        <!-- Magic Call activity (v14.2.3): NO excludeFromRecents — the
+             recents entry is a third way back to the call (banner +
+             notification are the other two). The real CallActivity keeps
+             excludeFromRecents; this one deliberately does not. -->
         <activity
             android:name=".view.screen.MagicCallActivity"
             android:exported="false"
@@ -247,11 +256,20 @@
             android:showForAllUsers="true"
             android:showOnLockScreen="true"
             android:turnScreenOn="true"
-            android:excludeFromRecents="true"
             android:taskAffinity=""
             android:directBootAware="true"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
             android:theme="@style/Theme.RivoPhone" />
+
+        <!-- Magic Call (v14.2.3): foreground service that owns the running
+             call's session + ongoing notification, so Back / system kill of
+             the Activity can no longer silently kill the call. Same
+             foregroundServiceType="phoneCall" pattern as RaiseToAnswerService
+             / RainModeService below. -->
+        <service
+            android:name=".controller.util.MagicCallService"
+            android:exported="false"
+            android:foregroundServiceType="phoneCall" />
 
         <receiver
             android:name=".controller.util.MagicCallActionReceiver"

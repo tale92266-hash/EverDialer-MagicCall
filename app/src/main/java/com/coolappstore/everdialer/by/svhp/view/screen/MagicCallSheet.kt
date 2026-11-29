@@ -29,8 +29,10 @@ package com.coolappstore.everdialer.by.svhp.view.screen
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -50,12 +52,14 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.AutoFixHigh
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.Casino
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.TextButton
@@ -67,9 +71,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.coolappstore.everdialer.by.svhp.controller.util.DefaultDialerManager
@@ -77,6 +83,7 @@ import com.coolappstore.everdialer.by.svhp.controller.util.MagicCallEngine
 import com.coolappstore.everdialer.by.svhp.controller.util.MagicCallOption
 import com.coolappstore.everdialer.by.svhp.controller.util.MagicCallTarget
 import com.coolappstore.everdialer.by.svhp.controller.util.PreferenceManager
+import com.coolappstore.everdialer.by.svhp.controller.util.getOrderedSimAccounts
 import org.koin.compose.koinInject
 
 private data class MagicSheetRow(
@@ -103,6 +110,91 @@ fun MagicCallSheet(
     var pendingOption by remember { mutableStateOf<MagicCallOption?>(null) }
     var showDefaultDialerPrompt by remember { mutableStateOf(false) }
 
+    // v14.2.3 (Sam's order): SIM chooser in the sheet. SIM 1 / SIM 2 chips
+    // from Ever's own getOrderedSimAccounts (SIM colour + badge); a
+    // single-SIM phone shows one chip. The saved choice (KEY_MAGIC_CALL_SIM)
+    // is pre-selected when the sheet opens; tapping a chip changes AND
+    // persists it immediately, so it sticks for the next fake call too.
+    // KEY_DEFAULT_SIM is never touched by this.
+    val simAccounts = remember {
+        try {
+            getOrderedSimAccounts(context).filter { it.slotIndex in 0..1 }
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+    var selectedSimSlot by remember {
+        mutableStateOf(
+            run {
+                val saved = try {
+                    prefs.getInt(PreferenceManager.KEY_MAGIC_CALL_SIM, -1)
+                } catch (_: Exception) {
+                    -1
+                }
+                if (saved >= 0 && simAccounts.any { it.slotIndex == saved }) saved
+                else try {
+                    MagicCallEngine.resolveTarget(context, prefs, number, displayName, photoUri).simSlot
+                } catch (_: Exception) {
+                    simAccounts.firstOrNull()?.slotIndex ?: 0
+                }
+            }
+        )
+    }
+
+    // The tail of every pick path: resolve duration + target (with the
+    // sheet's chosen SIM) and start. Shared by pick(), the role-result
+    // callback and the "Continue without log" button so the three can
+    // never drift apart.
+    fun startPicked(option: MagicCallOption) {
+        if (option == MagicCallOption.GENUINE) {
+            onDismiss()
+            onGenuineCall(number)
+            return
+        }
+        val duration = MagicCallEngine.resolveDuration(prefs, option)
+        val target = MagicCallEngine.resolveTarget(
+            context, prefs, number, displayName, photoUri,
+            simSlotOverride = selectedSimSlot
+        )
+        onDismiss()
+        onStartMagicCall(target, duration)
+    }
+
+    fun needsDefaultDialerPrompt(): Boolean {
+        return !DefaultDialerManager.isDefaultDialer(context) &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_CALL_LOG) !=
+            PackageManager.PERMISSION_GRANTED
+    }
+
+    fun continuePick(option: MagicCallOption) {
+        if (option == MagicCallOption.GENUINE) {
+            startPicked(option)
+            return
+        }
+        if (needsDefaultDialerPrompt()) {
+            pendingOption = option
+            showDefaultDialerPrompt = true
+            return
+        }
+        startPicked(option)
+    }
+
+    // v14.2.3: Android 13+ needs runtime POST_NOTIFICATIONS, and the
+    // notification was only ever requested in MainActivity's bulk
+    // permission request — deny/skip there and notify() silently showed
+    // nothing. Ask here, at Magic Call start, and proceed either way
+    // (the foreground service's notification is shown even when the
+    // permission is denied). Asked once per sheet open so a denial does
+    // not loop.
+    var notifAsked by remember { mutableStateOf(false) }
+    val notifLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) {
+        val option = pendingOption
+        pendingOption = null
+        if (option != null) continuePick(option)
+    }
+
     val roleLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) {
@@ -112,38 +204,24 @@ fun MagicCallSheet(
         val option = pendingOption
         pendingOption = null
         showDefaultDialerPrompt = false
-        if (option != null && option != MagicCallOption.GENUINE) {
-            val duration = MagicCallEngine.resolveDuration(prefs, option)
-            val target = MagicCallEngine.resolveTarget(context, prefs, number, displayName, photoUri)
-            onDismiss()
-            onStartMagicCall(target, duration)
-        } else if (option == MagicCallOption.GENUINE) {
-            onDismiss()
-            onGenuineCall(number)
-        }
-    }
-
-    fun needsDefaultDialerPrompt(): Boolean {
-        return !DefaultDialerManager.isDefaultDialer(context) &&
-            ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_CALL_LOG) !=
-            PackageManager.PERMISSION_GRANTED
+        if (option != null) startPicked(option)
     }
 
     fun pick(option: MagicCallOption) {
         if (option == MagicCallOption.GENUINE) {
-            onDismiss()
-            onGenuineCall(number)
+            continuePick(option)
             return
         }
-        if (needsDefaultDialerPrompt()) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !notifAsked &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            notifAsked = true
             pendingOption = option
-            showDefaultDialerPrompt = true
+            notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
             return
         }
-        val duration = MagicCallEngine.resolveDuration(prefs, option)
-        val target = MagicCallEngine.resolveTarget(context, prefs, number, displayName, photoUri)
-        onDismiss()
-        onStartMagicCall(target, duration)
+        continuePick(option)
     }
 
     // v14.2.1 (Sam's order): Smart Random is FIRST, and the 2 Minute option
@@ -248,6 +326,75 @@ fun MagicCallSheet(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
+            // v14.2.3 (Sam's order): SIM chooser — the SIM the fake call is
+            // shown/logged with. Tapping a chip selects AND persists it
+            // (KEY_MAGIC_CALL_SIM) immediately; the sheet reopens with that
+            // choice pre-selected, and it never changes the global default SIM.
+            if (simAccounts.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(14.dp))
+                Text(
+                    text = "SIM",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    simAccounts.forEach { account ->
+                        val selected = selectedSimSlot == account.slotIndex
+                        Surface(
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(16.dp),
+                            color = if (selected) MaterialTheme.colorScheme.primaryContainer
+                            else MaterialTheme.colorScheme.surfaceContainerLow,
+                            border = if (selected) BorderStroke(
+                                1.5.dp,
+                                MaterialTheme.colorScheme.primary
+                            ) else null,
+                            onClick = {
+                                selectedSimSlot = account.slotIndex
+                                try {
+                                    prefs.setInt(
+                                        PreferenceManager.KEY_MAGIC_CALL_SIM,
+                                        account.slotIndex
+                                    )
+                                } catch (_: Exception) {
+                                }
+                            }
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                SimCardIconWithNumber(
+                                    simSlotNumber = "${account.slotIndex + 1}",
+                                    tint = Color(account.colorInt),
+                                    isLarge = false
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = account.displayName,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                if (selected) {
+                                    Icon(
+                                        Icons.Default.Check,
+                                        contentDescription = "Selected SIM",
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
             Spacer(modifier = Modifier.height(12.dp))
             rows.forEach { row ->
                 Row(
@@ -323,12 +470,7 @@ fun MagicCallSheet(
                     val option = pendingOption
                     pendingOption = null
                     showDefaultDialerPrompt = false
-                    if (option != null && option != MagicCallOption.GENUINE) {
-                        val duration = MagicCallEngine.resolveDuration(prefs, option)
-                        val target = MagicCallEngine.resolveTarget(context, prefs, number, displayName, photoUri)
-                        onDismiss()
-                        onStartMagicCall(target, duration)
-                    }
+                    if (option != null) startPicked(option)
                 }) {
                     Text(text = "Continue without log")
                 }

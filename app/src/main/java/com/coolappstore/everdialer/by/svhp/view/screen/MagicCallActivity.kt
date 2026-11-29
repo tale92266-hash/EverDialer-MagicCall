@@ -104,6 +104,7 @@ import com.coolappstore.everdialer.by.svhp.controller.util.MagicCallAmbientPrese
 import com.coolappstore.everdialer.by.svhp.controller.util.MagicCallLogWriter
 import com.coolappstore.everdialer.by.svhp.controller.util.MagicCallNotifications
 import com.coolappstore.everdialer.by.svhp.controller.util.MagicCallPhase
+import com.coolappstore.everdialer.by.svhp.controller.util.MagicCallService
 import com.coolappstore.everdialer.by.svhp.controller.util.MagicCallSession
 import com.coolappstore.everdialer.by.svhp.controller.util.MagicCallTarget
 import com.coolappstore.everdialer.by.svhp.controller.util.PreferenceManager
@@ -133,6 +134,8 @@ class MagicCallActivity : ComponentActivity() {
     private var toneGenerator: ToneGenerator? = null
     @Volatile
     private var finishing = false
+    @Volatile
+    private var phaseMachineRunning = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -161,6 +164,10 @@ class MagicCallActivity : ComponentActivity() {
             finish()
             return
         }
+        // v14.2.3: the foreground service owns the session + notification —
+        // make sure it is running (e.g. when returning via the banner or
+        // the notification tap, or after the system killed it).
+        MagicCallService.start(this)
 
         setContent {
             Rivo4Theme {
@@ -200,21 +207,24 @@ class MagicCallActivity : ComponentActivity() {
         // A fresh start while an old instance is still around (singleInstance).
         if (MagicCallSession.state.value == null) {
             initFromIntent(intent)
-            if (MagicCallSession.state.value != null) {
-                lifecycleScope.launch { runPhaseMachine() }
-            }
+        }
+        if (MagicCallSession.state.value != null) {
+            MagicCallService.start(this)
+            if (!phaseMachineRunning) lifecycleScope.launch { runPhaseMachine() }
         }
     }
 
     override fun onDestroy() {
         stopRingtone()
         MagicCallAmbient.stop()
-        if (!finishing) {
-            // Activity died without a clean end (system kill etc.) — clear the
-            // session so no stale banner/notification survives.
-            MagicCallNotifications.cancel(this)
-            MagicCallSession.clear()
-        }
+        // v14.2.3: do NOT cancel the notification and do NOT clear the
+        // session here. The old code did both whenever the Activity died
+        // without a clean end — which is exactly what the system does when
+        // it kills a backgrounded Activity — so Back + system kill made
+        // the banner and the notification vanish and the call silently
+        // die (Sam: "Back kar du to call screen gayab ho jata hai"). The
+        // foreground service now owns the session + notification and the
+        // end-of-call cleanup; this Activity only owns its sounds.
         super.onDestroy()
     }
 
@@ -222,6 +232,14 @@ class MagicCallActivity : ComponentActivity() {
         val number = intent.getStringExtra(EXTRA_NUMBER).orEmpty()
         val durationSec = intent.getIntExtra(EXTRA_DURATION_SEC, 0)
         if (number.isBlank() || durationSec <= 0) return
+        // v14.2.3: MagicCallEngine.startMagicCall already started the
+        // session (before the service + Activity) — do not restart it and
+        // reset the timer/phases when the same call comes back around
+        // (notification/banner tap, onNewIntent, recreation).
+        val existing = MagicCallSession.state.value
+        if (existing != null && existing.number == number &&
+            existing.targetDurationSec == durationSec
+        ) return
         val target = MagicCallTarget(
             number = number,
             displayName = intent.getStringExtra(EXTRA_DISPLAY_NAME),
@@ -235,40 +253,66 @@ class MagicCallActivity : ComponentActivity() {
         MagicCallSession.start(target, durationSec)
     }
 
-    /** Calling (1-2s) -> Ringing (2-3 rings, 6-9s) -> Ongoing (timer, auto-cut). */
+    /**
+     * Calling (1-2s) -> Ringing (2-3 rings, 6-9s) -> Ongoing (timer, auto-cut).
+     *
+     * v14.2.3: resume-aware. The machine used to always restart from CALLING,
+     * which was fine while the Activity could never die mid-call — but now
+     * that Back / system kill can leave the Activity dead and the user can
+     * come back via the banner/notification, re-entering must continue
+     * from the CURRENT phase (a resumed ONGOING call must not re-ring or
+     * reset its timer). Guarded by [phaseMachineRunning] so onNewIntent
+     * can never start a second machine next to the first.
+     */
     private suspend fun runPhaseMachine() {
-        val state = MagicCallSession.state.value ?: return
-        delay(Random.nextLong(1000, 2001))
-        if (finishing) return
-        MagicCallSession.setPhase(MagicCallPhase.RINGING)
-        MagicCallNotifications.show(this, MagicCallSession.state.value ?: return)
-        startRingtone()
-        val rings = Random.nextInt(2, 4) // 2-3 rings
-        repeat(rings) {
-            delay(3000)
-            if (finishing) return
-        }
-        stopRingtone()
-        if (finishing) return
-        val connectedAt = System.currentTimeMillis()
-        MagicCallSession.setConnected(connectedAt)
-        val prefs = PreferenceManager(this)
-        val ambient = prefs.getString(PreferenceManager.KEY_MAGIC_CALL_AMBIENT, MagicCallAmbientPreset.TRAFFIC)
-            ?: MagicCallAmbientPreset.TRAFFIC
-        MagicCallAmbient.start(ambient)
-        MagicCallNotifications.show(this, MagicCallSession.state.value ?: return)
-        // Timer: connected time counts toward the chosen duration.
-        while (true) {
-            delay(1000)
-            if (finishing) return
-            val current = MagicCallSession.state.value ?: return
-            if (current.phase != MagicCallPhase.ONGOING) return
-            val elapsed = ((System.currentTimeMillis() - current.connectedAtMs) / 1000).toInt()
-            MagicCallSession.setElapsed(elapsed)
-            if (elapsed >= current.targetDurationSec) {
-                finishCall(completed = true)
-                return
+        if (phaseMachineRunning) return
+        phaseMachineRunning = true
+        try {
+            var state = MagicCallSession.state.value ?: return
+            if (state.phase == MagicCallPhase.CALLING) {
+                delay(Random.nextLong(1000, 2001))
+                if (finishing) return
+                MagicCallSession.setPhase(MagicCallPhase.RINGING)
+                MagicCallNotifications.show(this, MagicCallSession.state.value ?: return)
+                state = MagicCallSession.state.value ?: return
             }
+            if (state.phase == MagicCallPhase.RINGING) {
+                startRingtone()
+                val rings = Random.nextInt(2, 4) // 2-3 rings
+                repeat(rings) {
+                    delay(3000)
+                    if (finishing) return
+                }
+                stopRingtone()
+                if (finishing) return
+                val connectedAt = System.currentTimeMillis()
+                MagicCallSession.setConnected(connectedAt)
+                val prefs = PreferenceManager(this)
+                val ambient = prefs.getString(PreferenceManager.KEY_MAGIC_CALL_AMBIENT, MagicCallAmbientPreset.TRAFFIC)
+                    ?: MagicCallAmbientPreset.TRAFFIC
+                MagicCallAmbient.start(ambient)
+                MagicCallNotifications.show(this, MagicCallSession.state.value ?: return)
+                state = MagicCallSession.state.value ?: return
+            }
+            if (state.phase == MagicCallPhase.ONGOING) {
+                // Timer: connected time counts toward the chosen duration.
+                // connectedAtMs survives the Activity dying (it lives in the
+                // session), so a resumed call continues its real timer.
+                while (true) {
+                    delay(1000)
+                    if (finishing) return
+                    val current = MagicCallSession.state.value ?: return
+                    if (current.phase != MagicCallPhase.ONGOING) return
+                    val elapsed = ((System.currentTimeMillis() - current.connectedAtMs) / 1000).toInt()
+                    MagicCallSession.setElapsed(elapsed)
+                    if (elapsed >= current.targetDurationSec) {
+                        finishCall(completed = true)
+                        return
+                    }
+                }
+            }
+        } finally {
+            phaseMachineRunning = false
         }
     }
 
@@ -343,6 +387,14 @@ class MagicCallActivity : ComponentActivity() {
      * Ends the call once: stops sound, writes the real call-log entry,
      * shows the missed notification when ended early, then closes.
      * Manual end before the full duration counts as missed.
+     *
+     * v14.2.3: the log write is claimed through
+     * MagicCallSession.tryClaimEndCleanup() — the foreground service
+     * observes the same ENDED state and would write the same entry, so
+     * exactly one of the two does it. If the service already claimed it
+     * (Activity was dead when the call ended), just close. The ongoing
+     * notification is NOT cancelled here — the service owns it and
+     * removes it when it stops.
      */
     private fun finishCall(completed: Boolean) {
         if (finishing) return
@@ -356,7 +408,10 @@ class MagicCallActivity : ComponentActivity() {
         MagicCallSession.end(completed)
         stopRingtone()
         MagicCallAmbient.stop()
-        MagicCallNotifications.cancel(this)
+        if (!MagicCallSession.tryClaimEndCleanup()) {
+            finish()
+            return
+        }
         val finalState = MagicCallSession.state.value ?: state
         lifecycleScope.launch(Dispatchers.IO) {
             val prefs = PreferenceManager(this@MagicCallActivity)

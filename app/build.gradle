@@ -13,8 +13,8 @@ android {
         applicationId = "com.coolappstore.everdialer.by.svhp"
         minSdk = 26
         targetSdk = 35
-        versionCode = 20
-        versionName = "14.2.2"
+        versionCode = 21
+        versionName = "14.2.3"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
