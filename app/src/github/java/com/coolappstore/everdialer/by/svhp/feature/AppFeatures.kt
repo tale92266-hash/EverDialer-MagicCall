@@ -14,14 +14,13 @@ import com.coolappstore.evercallrecorder.by.svhp.services.call.CallSessionManage
 import com.coolappstore.evercallrecorder.by.svhp.services.recording.RecordingForegroundService
 import com.coolappstore.evercallrecorder.by.svhp.ui.viewmodels.HomeViewModel
 import com.coolappstore.evercallrecorder.by.svhp.utils.AppLogger
-import com.coolappstore.everdialer.by.svhp.controller.util.UpdateNotificationManager
 import com.coolappstore.everdialer.by.svhp.modal.data.RecordingItem
 
 object AppFeatures {
     val isCallRecorderAvailable: Boolean = true
     val isNetworkSwitchAvailable: Boolean = true
     val isVolumeDndAvailable: Boolean = true
-    val isUpdaterAvailable: Boolean = true
+    val isUpdaterAvailable: Boolean = false
     val showAndroid14WelcomeDialog: Boolean = true
     val installedBuildName: String = "GitHub"
     val isFdroidOrPlay: Boolean = false
@@ -104,25 +103,6 @@ object AppFeatures {
         try {
             com.supernova.networkswitch.util.AutomationSwitchStore.setNotificationsEnabled(context, enabled)
             com.supernova.networkswitch.service.AutomationService.updateNotification(context)
-        } catch (_: Throwable) {}
-    }
-
-    // Updater
-    fun checkUpdatesAndNotify(context: Context) {
-        try {
-            UpdateNotificationManager.checkUpdatesAndNotify(context)
-        } catch (_: Throwable) {}
-    }
-
-    fun scheduleUpdateCheck(context: Context) {
-        try {
-            UpdateNotificationManager.scheduleUpdateCheck(context)
-        } catch (_: Throwable) {}
-    }
-
-    fun cancelUpdateCheck(context: Context) {
-        try {
-            UpdateNotificationManager.cancelUpdateCheck(context)
         } catch (_: Throwable) {}
     }
 

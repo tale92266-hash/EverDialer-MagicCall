@@ -363,7 +363,7 @@ fun isExpandingRoute(entry: NavBackStackEntry?): Boolean {
  */
 object SettingsTransitionStyle : NavHostAnimatedDestinationStyle() {
 
-    override val enterTransition: AnimatedContentTransitionScope<NavBackStackEntry>.() -> EnterTransition = {
+    override val enterTransition: AnimatedContentTransitionScope<NavBackStackEntry>.() -> EnterTransition = enterTransition@ {
         // v14.2.2: contact profile (ContactDetails) opens with NO animation —
         // plain/default transition, Sam's order. Profile route only; SMS chat
         // keeps its own animation.
@@ -418,7 +418,7 @@ object SettingsTransitionStyle : NavHostAnimatedDestinationStyle() {
         }
     }
 
-    override val exitTransition: AnimatedContentTransitionScope<NavBackStackEntry>.() -> ExitTransition = {
+    override val exitTransition: AnimatedContentTransitionScope<NavBackStackEntry>.() -> ExitTransition = exitTransition@ {
         // v14.2.2: contact profile (ContactDetails) opens with NO animation —
         // plain/default transition, Sam's order. Profile route only; SMS chat
         // keeps its own animation.
@@ -457,7 +457,7 @@ object SettingsTransitionStyle : NavHostAnimatedDestinationStyle() {
         }
     }
 
-    override val popEnterTransition: AnimatedContentTransitionScope<NavBackStackEntry>.() -> EnterTransition = {
+    override val popEnterTransition: AnimatedContentTransitionScope<NavBackStackEntry>.() -> EnterTransition = popEnterTransition@ {
         // v14.2.2: contact profile (ContactDetails) opens with NO animation —
         // plain/default transition, Sam's order. Profile route only; SMS chat
         // keeps its own animation.
@@ -505,7 +505,7 @@ object SettingsTransitionStyle : NavHostAnimatedDestinationStyle() {
         }
     }
 
-    override val popExitTransition: AnimatedContentTransitionScope<NavBackStackEntry>.() -> ExitTransition = {
+    override val popExitTransition: AnimatedContentTransitionScope<NavBackStackEntry>.() -> ExitTransition = popExitTransition@ {
         // v14.2.2: contact profile (ContactDetails) opens with NO animation —
         // plain/default transition, Sam's order. Profile route only; SMS chat
         // keeps its own animation.

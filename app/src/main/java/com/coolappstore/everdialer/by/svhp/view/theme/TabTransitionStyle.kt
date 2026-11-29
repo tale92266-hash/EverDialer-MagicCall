@@ -78,7 +78,7 @@ object TabTransitionStyle : NavHostAnimatedDestinationStyle() {
 
     private fun isTabRoute(route: String?): Boolean = routeOrder(route) >= 0
 
-    override val enterTransition: AnimatedContentTransitionScope<NavBackStackEntry>.() -> EnterTransition = {
+    override val enterTransition: AnimatedContentTransitionScope<NavBackStackEntry>.() -> EnterTransition = enterTransition@ {
         // v14.2.2: contact profile (ContactDetails) — NO animation on this
         // route in either direction (plain/default transition, Sam's order).
         // SMS chat routes are untouched.
@@ -166,7 +166,7 @@ object TabTransitionStyle : NavHostAnimatedDestinationStyle() {
         }
     }
 
-    override val exitTransition: AnimatedContentTransitionScope<NavBackStackEntry>.() -> ExitTransition = {
+    override val exitTransition: AnimatedContentTransitionScope<NavBackStackEntry>.() -> ExitTransition = exitTransition@ {
         // v14.2.2: contact profile (ContactDetails) — NO animation on this
         // route in either direction (plain/default transition, Sam's order).
         // SMS chat routes are untouched.
@@ -241,7 +241,7 @@ object TabTransitionStyle : NavHostAnimatedDestinationStyle() {
     // direction from tabRouteOrder exactly like the regular transitions do, or else it'll always
     // slide in from the same hardcoded side no matter where the user has actually placed that
     // tab in Settings > Appearance > Tab Sections.
-    override val popEnterTransition: AnimatedContentTransitionScope<NavBackStackEntry>.() -> EnterTransition = {
+    override val popEnterTransition: AnimatedContentTransitionScope<NavBackStackEntry>.() -> EnterTransition = popEnterTransition@ {
         // v14.2.2: contact profile (ContactDetails) — NO animation on this
         // route in either direction (plain/default transition, Sam's order).
         // SMS chat routes are untouched.
@@ -319,7 +319,7 @@ object TabTransitionStyle : NavHostAnimatedDestinationStyle() {
         }
     }
 
-    override val popExitTransition: AnimatedContentTransitionScope<NavBackStackEntry>.() -> ExitTransition = {
+    override val popExitTransition: AnimatedContentTransitionScope<NavBackStackEntry>.() -> ExitTransition = popExitTransition@ {
         // v14.2.2: contact profile (ContactDetails) — NO animation on this
         // route in either direction (plain/default transition, Sam's order).
         // SMS chat routes are untouched.

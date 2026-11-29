@@ -488,7 +488,7 @@ private fun MagicCallScreenContent(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = 24.dp, top = 32.dp + frozenTopInset, bottom = 32.dp + frozenBottomInset),
+            .padding(horizontal = 24.dp).padding(top = 32.dp + frozenTopInset, bottom = 32.dp + frozenBottomInset),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(
