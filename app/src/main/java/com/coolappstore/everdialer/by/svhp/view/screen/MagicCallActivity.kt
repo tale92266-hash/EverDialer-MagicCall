@@ -107,7 +107,6 @@ import com.coolappstore.everdialer.by.svhp.controller.util.MagicCallNotification
 import com.coolappstore.everdialer.by.svhp.controller.util.MagicCallPhase
 import com.coolappstore.everdialer.by.svhp.controller.util.MagicCallService
 import com.coolappstore.everdialer.by.svhp.controller.util.MagicCallSession
-import com.coolappstore.everdialer.by.svhp.controller.util.MagicCallTarget
 import com.coolappstore.everdialer.by.svhp.controller.util.PreferenceManager
 import com.coolappstore.everdialer.by.svhp.liquidglass.Backdrop
 import com.coolappstore.everdialer.by.svhp.liquidglass.backdrops.layerBackdrop
@@ -164,9 +163,19 @@ class MagicCallActivity : ComponentActivity() {
         // Back / Home never ends a Magic Call — it only leaves the screen.
         onBackPressedDispatcher.addCallback(this) { moveTaskToBack(true) }
 
-        initFromIntent(intent)
-        if (MagicCallSession.state.value == null) {
-            finish()
+        // v14.2.10 re-entry guard (Sam: ended call stays in Recents, and
+        // tapping it starts a FRESH call): the engine is the ONLY session
+        // starter — MagicCallEngine.startMagicCall starts the session
+        // BEFORE launching this Activity — so a legit launch always
+        // arrives with an active session. No active session here means a
+        // stale Recents entry (or a process-death recreation, where the
+        // in-memory session is gone): NEVER start a fresh call from the
+        // stored intent — remove the task without showing anything.
+        // ENDED counts as not-active: the call is over, resuming its
+        // screen would only re-show a dead call.
+        val activeState = MagicCallSession.state.value
+        if (activeState == null || activeState.phase == MagicCallPhase.ENDED) {
+            finishAndRemoveTask()
             return
         }
         // v14.2.3: the foreground service owns the session + notification —
@@ -209,14 +218,18 @@ class MagicCallActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        // A fresh start while an old instance is still around (singleInstance).
-        if (MagicCallSession.state.value == null) {
-            initFromIntent(intent)
+        // v14.2.10 re-entry guard: same rule as onCreate — no active
+        // session means this is a stale Recents tap (the task's stored
+        // intent still carries the old number + duration); never re-init
+        // a call from it. The engine already started the session for any
+        // legit new call before launching us, so nothing is lost here.
+        val activeState = MagicCallSession.state.value
+        if (activeState == null || activeState.phase == MagicCallPhase.ENDED) {
+            finishAndRemoveTask()
+            return
         }
-        if (MagicCallSession.state.value != null) {
-            MagicCallService.start(this)
-            if (!phaseMachineRunning) lifecycleScope.launch { runPhaseMachine() }
-        }
+        MagicCallService.start(this)
+        if (!phaseMachineRunning) lifecycleScope.launch { runPhaseMachine() }
     }
 
     override fun onDestroy() {
@@ -231,31 +244,6 @@ class MagicCallActivity : ComponentActivity() {
         // foreground service now owns the session + notification and the
         // end-of-call cleanup; this Activity only owns its sounds.
         super.onDestroy()
-    }
-
-    private fun initFromIntent(intent: Intent) {
-        val number = intent.getStringExtra(EXTRA_NUMBER).orEmpty()
-        val durationSec = intent.getIntExtra(EXTRA_DURATION_SEC, 0)
-        if (number.isBlank() || durationSec <= 0) return
-        // v14.2.3: MagicCallEngine.startMagicCall already started the
-        // session (before the service + Activity) — do not restart it and
-        // reset the timer/phases when the same call comes back around
-        // (notification/banner tap, onNewIntent, recreation).
-        val existing = MagicCallSession.state.value
-        if (existing != null && existing.number == number &&
-            existing.targetDurationSec == durationSec
-        ) return
-        val target = MagicCallTarget(
-            number = number,
-            displayName = intent.getStringExtra(EXTRA_DISPLAY_NAME),
-            photoUri = intent.getStringExtra(EXTRA_PHOTO_URI),
-            simSlot = intent.getIntExtra(EXTRA_SIM_SLOT, 0),
-            simLabel = intent.getStringExtra(EXTRA_SIM_LABEL) ?: "SIM 1",
-            simColorInt = intent.getIntExtra(EXTRA_SIM_COLOR, PreferenceManager.DEFAULT_SIM1_COLOR),
-            simHandleId = intent.getStringExtra(EXTRA_SIM_HANDLE_ID),
-            simComponentName = intent.getStringExtra(EXTRA_SIM_COMPONENT)
-        )
-        MagicCallSession.start(target, durationSec)
     }
 
     /**
@@ -406,7 +394,8 @@ class MagicCallActivity : ComponentActivity() {
         finishing = true
         val state = MagicCallSession.state.value
         if (state == null) {
-            finish()
+            // v14.2.10: remove the task from Recents too (see below).
+            finishAndRemoveTask()
             return
         }
         // Mark ended first so the state collector does not re-enter here.
@@ -414,7 +403,11 @@ class MagicCallActivity : ComponentActivity() {
         stopRingtone()
         MagicCallAmbient.stop()
         if (!MagicCallSession.tryClaimEndCleanup()) {
-            finish()
+            // v14.2.10: the service already did the cleanup — just close
+            // AND remove the task (finish() alone leaves the dead call
+            // screen in Recents, and tapping it used to start a fresh
+            // call — Sam 2026-11-30).
+            finishAndRemoveTask()
             return
         }
         val finalState = MagicCallSession.state.value ?: state
@@ -436,7 +429,12 @@ class MagicCallActivity : ComponentActivity() {
                     MagicCallNotifications.showMissed(this@MagicCallActivity, finalState)
                 }
                 MagicCallSession.clear()
-                finish()
+                // v14.2.10: finishAndRemoveTask() — a plain finish() leaves
+                // this singleInstance task in Recents after the call ends,
+                // and tapping it re-opened the call screen (Sam 2026-11-30).
+                // Ongoing-call Back = minimise is untouched: that path
+                // never reaches here (it only calls moveTaskToBack).
+                finishAndRemoveTask()
             }
         }
     }
