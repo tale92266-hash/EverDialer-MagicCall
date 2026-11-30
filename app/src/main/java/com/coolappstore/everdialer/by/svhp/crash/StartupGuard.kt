@@ -63,7 +63,7 @@
  * Glass-capable activities re-arm the marker on resume/create
  * (MainActivity, MagicCallActivity) so a recreation or a
  * cross-activity switch cannot silently drop the protection.
- *
+ */
 
 package com.coolappstore.everdialer.by.svhp.crash
 
