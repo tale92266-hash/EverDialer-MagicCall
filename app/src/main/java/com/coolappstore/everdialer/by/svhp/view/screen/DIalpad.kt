@@ -137,6 +137,7 @@ import com.coolappstore.everdialer.by.svhp.controller.util.getPhoneAccountForSim
 import com.coolappstore.everdialer.by.svhp.view.components.TopBar
 import com.coolappstore.everdialer.by.svhp.view.components.liquidGlassSurface
 import com.coolappstore.everdialer.by.svhp.view.components.liquidGlassEffects
+import com.coolappstore.everdialer.by.svhp.view.components.anyLiquidGlassTestEffectOn
 import com.coolappstore.everdialer.by.svhp.view.components.rememberLiquidGlassTestEffects
 import com.coolappstore.everdialer.by.svhp.view.components.RivoDropdownMenu
 import com.coolappstore.everdialer.by.svhp.view.components.RivoDropdownMenuItem
@@ -2672,9 +2673,14 @@ fun DialPadContent(
 
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                 val dialpadBackdrop = rememberLayerBackdrop()
+                // v14.2.13 — Marker #8: master ON + all three test
+                // effects OFF still crashed natively, so the glass
+                // branch also needs at least one effect actually
+                // enabled; the Blur tab branch is unchanged.
                 val lgDialpadEnabled = remember(settingsState) {
                     prefs.getBoolean(PreferenceManager.KEY_LIQUID_GLASS, false) &&
-                    prefs.getBoolean(PreferenceManager.KEY_LG_DIALPAD_CALL_BUTTON, true)
+                    prefs.getBoolean(PreferenceManager.KEY_LG_DIALPAD_CALL_BUTTON, true) &&
+                    anyLiquidGlassTestEffectOn(prefs)
                 }
                 val blurDialpadEnabled = remember(settingsState) {
                     prefs.getBoolean(PreferenceManager.KEY_BLUR_EFFECTS, false) &&

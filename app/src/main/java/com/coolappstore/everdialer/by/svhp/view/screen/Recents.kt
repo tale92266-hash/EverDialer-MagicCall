@@ -499,9 +499,14 @@ fun RecentScreen(navController: NavController, navigator: DestinationsNavigator)
         contentWindowInsets = WindowInsets(0)
     ) { innerPadding ->
         val settingsVer by prefs.settingsChanged.collectAsState()
+        // v14.2.13 — Marker #8: master ON + all three test effects OFF
+        // still crashed natively, so the glass branch also needs at
+        // least one effect actually enabled; the Blur tab branch is
+        // unchanged (its own master, always-on platform blur).
         val needBackdropContent = remember(settingsVer) {
             val lg = prefs.getBoolean(com.coolappstore.everdialer.by.svhp.controller.util.PreferenceManager.KEY_LIQUID_GLASS, false) &&
-                     prefs.getBoolean(com.coolappstore.everdialer.by.svhp.controller.util.PreferenceManager.KEY_LG_RECENTS_FAB, true)
+                     prefs.getBoolean(com.coolappstore.everdialer.by.svhp.controller.util.PreferenceManager.KEY_LG_RECENTS_FAB, true) &&
+                     anyLiquidGlassTestEffectOn(prefs)
             val bl = prefs.getBoolean(com.coolappstore.everdialer.by.svhp.controller.util.PreferenceManager.KEY_BLUR_EFFECTS, false) &&
                      prefs.getBoolean(com.coolappstore.everdialer.by.svhp.controller.util.PreferenceManager.KEY_BLUR_RECENTS_FAB, true)
             (lg || bl) && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S

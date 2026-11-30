@@ -554,6 +554,16 @@ private fun MagicCallScreenContent(
     }
     // v14.2.11: isolation test flags (Blur / Highlight / Lens).
     val lgTest = rememberLiquidGlassTestEffects()
+    // v14.2.13 — Marker #8: master ON + all three test effects OFF
+    // still crashed natively. This screen's layer was attached
+    // UNCONDITIONALLY; now it attaches only when at least one effect
+    // will actually run. The control circles keep their own gating
+    // (buttonsGlassOn) — with the layer detached they sample an
+    // unattached backdrop, which LayerBackdrop.drawBackdrop safely
+    // no-ops on (layerCoordinates == null → return).
+    val needCallBackdropLayer = remember(settingsVer, lgTest) {
+        buttonsGlassOn && (lgTest.blur || lgTest.highlight || lgTest.lens)
+    }
     val ambientLabel = remember {
         MagicCallAmbientPreset.label(
             prefs.getString(PreferenceManager.KEY_MAGIC_CALL_AMBIENT, MagicCallAmbientPreset.TRAFFIC)
@@ -619,8 +629,10 @@ private fun MagicCallScreenContent(
             .background(MaterialTheme.colorScheme.surface)
             // v14.2.5: record the screen into the local backdrop so the
             // control circles (and the keypad overlay) can refract it.
-            // Notch/insets code above is untouched.
-            .layerBackdrop(callBackdrop)
+            // v14.2.13: gated — only when at least one effect is
+            // actually enabled (Marker #8). Notch/insets code above
+            // is untouched.
+            .then(if (needCallBackdropLayer) Modifier.layerBackdrop(callBackdrop) else Modifier)
     ) {
     Column(
         modifier = Modifier

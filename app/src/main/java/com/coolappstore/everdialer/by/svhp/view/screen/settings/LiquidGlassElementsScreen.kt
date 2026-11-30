@@ -553,10 +553,14 @@ private fun EffectElementPreview(
             .background(MaterialTheme.colorScheme.surfaceContainerHighest)
     ) {
         // Background sample layer with rich text and shapes to show off distortion & blur
+        // v14.2.13 — Marker #8: the layer only attaches when at least
+        // one test effect is actually enabled; with all three OFF the
+        // preview's drawBackdrop samples an unattached backdrop, which
+        // LayerBackdrop.drawBackdrop safely no-ops on.
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .layerBackdrop(previewBackdrop)
+                .then(if (lgTest.blur || lgTest.highlight || lgTest.lens) Modifier.layerBackdrop(previewBackdrop) else Modifier)
                 .background(
                     Brush.linearGradient(
                         colors = listOf(

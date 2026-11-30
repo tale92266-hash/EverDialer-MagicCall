@@ -83,6 +83,30 @@ data class LgTestEffects(
     val lens: Boolean = false
 )
 
+/**
+ * v14.2.13 — Marker #8 (Sam, 2026-11-30 17:00 IST) proved the backdrop
+ * LAYER itself crashes the RenderThread: master ON + all three test
+ * effects OFF still crashed natively after the first frame (first-frame
+ * drawn 17:00:07, guard fired 17:00:22, no Java log). The layer
+ * records the whole content into the glass engine's offscreen layer
+ * on EVERY draw (`recordLayer` in LayerBackdropNode) — even when zero
+ * effects are running, so the recording buys nothing and only risks
+ * the Adreno SIGSEGV this device family is prone to (MainActivity
+ * documents it). Precedent: v14.2.8's first launch crashed with
+ * glass master OFF — the only glass GPU work then was MainActivity's
+ * UNCONDITIONAL layerBackdrop, and gating it (v14.2.9) fixed that
+ * crash. So a layerBackdrop must only attach when at least one
+ * effect will actually run. Non-composable so MainActivity's
+ * `remember(settingsVer)` blocks and the per-screen gates can use it
+ * directly; the settingsVer key makes every read live, never cached.
+ * The Blur tab is a separate master with its own always-on platform
+ * blur effects, so it still attaches the layer on its own.
+ */
+fun anyLiquidGlassTestEffectOn(prefs: PreferenceManager): Boolean =
+    prefs.getBoolean(PreferenceManager.KEY_LG_TEST_BLUR, false) ||
+        prefs.getBoolean(PreferenceManager.KEY_LG_TEST_HIGHLIGHT, false) ||
+        prefs.getBoolean(PreferenceManager.KEY_LG_TEST_LENS, false)
+
 /** Reactive read of the three v14.2.11 test toggles (same pattern as rememberLiquidGlassEnabled). */
 @Composable
 fun rememberLiquidGlassTestEffects(): LgTestEffects {

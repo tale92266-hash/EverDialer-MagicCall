@@ -301,9 +301,13 @@ fun ContactScreen(navController: NavController, navigator: DestinationsNavigator
         contentWindowInsets = WindowInsets(0)
     ) { innerPadding ->
         val settingsVer by prefs_ui.settingsChanged.collectAsState()
+        // v14.2.13 — Marker #8: master ON + all three test effects OFF
+        // still crashed natively, so the glass branch also needs at
+        // least one effect actually enabled; the Blur tab branch is
+        // unchanged (its own master, always-on platform blur).
         val needBackdropContent = remember(settingsVer) {
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && (
-                (prefs_ui.getBoolean(PreferenceManager.KEY_LIQUID_GLASS, false) && prefs_ui.getBoolean(PreferenceManager.KEY_LG_CONTACTS_FAB, true)) ||
+                (prefs_ui.getBoolean(PreferenceManager.KEY_LIQUID_GLASS, false) && prefs_ui.getBoolean(PreferenceManager.KEY_LG_CONTACTS_FAB, true) && anyLiquidGlassTestEffectOn(prefs_ui)) ||
                 (prefs_ui.getBoolean(PreferenceManager.KEY_BLUR_EFFECTS, false) && prefs_ui.getBoolean(PreferenceManager.KEY_BLUR_CONTACTS_FAB, true))
             )
         }

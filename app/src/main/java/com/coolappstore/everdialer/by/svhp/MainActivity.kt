@@ -92,6 +92,7 @@ import com.coolappstore.everdialer.by.svhp.controller.util.MagicCallSession
 import com.coolappstore.everdialer.by.svhp.view.components.Android14WelcomeDialog
 import com.coolappstore.everdialer.by.svhp.view.components.FullScreenIntentDialog
 import com.coolappstore.everdialer.by.svhp.view.components.BottomBar
+import com.coolappstore.everdialer.by.svhp.view.components.anyLiquidGlassTestEffectOn
 import com.coolappstore.everdialer.by.svhp.view.components.enterNotesTab
 import com.coolappstore.everdialer.by.svhp.liquidglass.LocalLiquidGlassBackdrop
 import com.coolappstore.everdialer.by.svhp.liquidglass.backdrops.rememberLayerBackdrop
@@ -636,8 +637,14 @@ class MainActivity : FragmentActivity() {
                         // offscreen layer when glass or blur is actually
                         // enabled, so the first frame does zero
                         // glass-engine GPU work with both OFF.
+                        // v14.2.13 — Marker #8: master ON + all three
+                        // test effects OFF still crashed natively, so
+                        // the glass branch now also needs at least one
+                        // effect actually enabled (blur/highlight/lens);
+                        // the Blur tab still attaches on its own master.
                         val needGlassLayerLandscape = remember(settingsVer) {
-                            prefs2.getBoolean(PreferenceManager.KEY_LIQUID_GLASS, false) ||
+                            (prefs2.getBoolean(PreferenceManager.KEY_LIQUID_GLASS, false) &&
+                                anyLiquidGlassTestEffectOn(prefs2)) ||
                                 prefs2.getBoolean(PreferenceManager.KEY_BLUR_EFFECTS, false)
                         }
                         CompositionLocalProvider(LocalLiquidGlassBackdrop provides liquidGlassBackdropLandscape) {
@@ -878,8 +885,20 @@ class MainActivity : FragmentActivity() {
                         // re-attaches it on recompose and every consumer
                         // keeps working — they all null-check the
                         // backdrop and gate on the master themselves).
+                        // v14.2.13 — Marker #8: master ON + all three
+                        // test effects OFF still crashed natively after
+                        // the first frame, so the glass branch now also
+                        // needs at least one effect actually enabled
+                        // (blur/highlight/lens). With master ON and all
+                        // three OFF the layer stays detached — plain
+                        // rendering, zero glass GPU work, and the glass
+                        // surfaces sample an unattached backdrop, which
+                        // LayerBackdrop.drawBackdrop safely no-ops on
+                        // (layerCoordinates == null → return). The Blur
+                        // tab still attaches the layer on its own master.
                         val needGlassLayer = remember(settingsVer) {
-                            prefs.getBoolean(PreferenceManager.KEY_LIQUID_GLASS, false) ||
+                            (prefs.getBoolean(PreferenceManager.KEY_LIQUID_GLASS, false) &&
+                                anyLiquidGlassTestEffectOn(prefs)) ||
                                 prefs.getBoolean(PreferenceManager.KEY_BLUR_EFFECTS, false)
                         }
                         CompositionLocalProvider(LocalLiquidGlassBackdrop provides liquidGlassBackdrop) {
