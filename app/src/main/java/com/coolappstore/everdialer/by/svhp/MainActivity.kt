@@ -944,12 +944,32 @@ class MainActivity : FragmentActivity() {
                 }
             }
         }
+        // v14.2.8 — crash-loop guard (Sam: v14.2.7 crash, no log = native
+        // crash): the startup marker was set in CrashInitProvider. Clear
+        // it once the first frame has survived — a native RenderThread
+        // crash on the first draw kills the process before this runs, so
+        // the marker stays and the next launch forces glass OFF.
+        window.decorView.postDelayed(
+            { com.coolappstore.everdialer.by.svhp.crash.StartupGuard.markFirstFrameDone(this) },
+            2500
+        )
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
         pendingIntent = intent
+    }
+
+    override fun onDestroy() {
+        // v14.2.8 — normal exit: clear the startup marker so the next
+        // launch is not mistaken for a crash (the delayed clear in
+        // onCreate may not have fired yet if the user exits quickly).
+        try {
+            com.coolappstore.everdialer.by.svhp.crash.StartupGuard.markFirstFrameDone(this)
+        } catch (_: Throwable) {
+        }
+        super.onDestroy()
     }
 
     private data class ResolvedCallTarget(

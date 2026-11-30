@@ -1407,6 +1407,9 @@ class PreferenceManager(context: Context) {
         // v14.2.5 one-time migration flag: master glass switch turned on
         // once so the test version shows glass out of the box.
         const val KEY_LIQUID_GLASS_TEST_1425   = "liquid_glass_test_1425_done"
+        // v14.2.8 one-time migration flag: master glass switch reset to
+        // OFF once (v14.2.5's ON migration started the native crash).
+        const val KEY_LIQUID_GLASS_TEST_1428   = "liquid_glass_test_1428_done"
         const val KEY_BLUR_EFFECTS            = "blur_effects_ui"
         // Material Blur effect elements
         const val KEY_BLUR_BOTTOM_NAV          = "blur_bottom_nav"

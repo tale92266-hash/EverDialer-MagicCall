@@ -10,9 +10,11 @@
  * installing the uncaught-exception handler here captures even a
  * crash inside RivoApp.onCreate or the very first frame — a handler
  * installed in onCreate would be too late for those. The provider
- * does NOTHING else: no I/O, no prefs, no Koin — just installs the
- * handler and returns. Declared in AndroidManifest.xml with a high
- * android:initOrder so it runs before any other provider.
+ * also runs StartupGuard.markLaunchStarted() here (v14.2.8): the
+ * startup marker must be written before ANY app code that could
+ * crash natively, otherwise a first-frame RenderThread SIGSEGV
+ * would leave no trace at all. Declared in AndroidManifest.xml with
+ * a high android:initOrder so it runs before any other provider.
  */
 
 package com.coolappstore.everdialer.by.svhp.crash
@@ -26,7 +28,15 @@ class CrashInitProvider : ContentProvider() {
 
     override fun onCreate(): Boolean {
         return try {
-            context?.let { CrashReporter.install(it) }
+            context?.let {
+                CrashReporter.install(it)
+                // v14.2.8 — crash-loop guard: write the startup marker
+                // before any app code runs. If the previous launch died
+                // before its first frame (native crash), this forces
+                // Liquid Glass OFF for this launch. Must never break
+                // startup: StartupGuard swallows its own failures.
+                StartupGuard.markLaunchStarted(it)
+            }
             true
         } catch (_: Throwable) {
             // A reporter that fails to install must never break startup.

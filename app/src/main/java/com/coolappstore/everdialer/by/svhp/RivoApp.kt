@@ -26,23 +26,33 @@ import org.koin.core.context.startKoin
 class RivoApp : Application() {
     override fun onCreate() {
         super.onCreate()
+        // v14.2.8 — crash-loop guard backup (CrashInitProvider already
+        // ran it; this call is a no-op in that case, and covers the
+        // provider ever failing to run).
+        try {
+            com.coolappstore.everdialer.by.svhp.crash.StartupGuard.markLaunchStarted(this)
+        } catch (_: Throwable) {
+        }
         AppFeatures.init(this)
         startKoin {
             androidContext(this@RivoApp)
             modules(appModule)
         }
         restoreSavedAppIcon()
-        // v14.2.5 Liquid Glass TEST (Sam's order, spec approved
-        // 2026-11-30): turn the master glass switch on ONCE so the test
-        // version shows glass out of the box — on a fresh install AND on
-        // an existing install (where the pref may already be stored
-        // false, so changing the read-default would not help). The
-        // Settings > Liquid Glass toggle can still turn it off after.
+        // v14.2.8 Liquid Glass DEFAULT OFF (Sam: v14.2.7 crash, NO log
+        // file = native crash). The v14.2.5 migration turned the master
+        // glass switch ON and the native RenderThread crash started.
+        // This one-time step resets the master to OFF: fresh installs
+        // stay OFF, and existing installs that got ON from the 1425
+        // migration (Sam's phone) are reset too, so the app can open
+        // again. Glass can be turned back ON from Settings > Liquid
+        // Glass; if it crashes again, StartupGuard forces it OFF on
+        // the next launch instead of crash-looping.
         try {
             val prefs = PreferenceManager(this)
-            if (!prefs.getBoolean(PreferenceManager.KEY_LIQUID_GLASS_TEST_1425, false)) {
-                prefs.setBoolean(PreferenceManager.KEY_LIQUID_GLASS, true)
-                prefs.setBoolean(PreferenceManager.KEY_LIQUID_GLASS_TEST_1425, true)
+            if (!prefs.getBoolean(PreferenceManager.KEY_LIQUID_GLASS_TEST_1428, false)) {
+                prefs.setBoolean(PreferenceManager.KEY_LIQUID_GLASS, false)
+                prefs.setBoolean(PreferenceManager.KEY_LIQUID_GLASS_TEST_1428, true)
             }
         } catch (_: Throwable) {
         }

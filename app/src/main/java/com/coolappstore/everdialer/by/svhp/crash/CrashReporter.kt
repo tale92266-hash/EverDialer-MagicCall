@@ -143,6 +143,25 @@ object CrashReporter {
         return false
     }
 
+    /**
+     * v14.2.8 — Write an arbitrary plain-text file to the Download folder
+     * (used by StartupGuard's native-crash marker). Same destination
+     * order as the crash log: MediaStore Downloads, public Downloads
+     * (API < 29), app external files, internal files.
+     */
+    fun writeTextFileToDownloads(context: Context, fileName: String, text: String): Boolean {
+        val bytes = try {
+            text.toByteArray(Charsets.UTF_8)
+        } catch (_: Throwable) {
+            return false
+        }
+        if (writeToMediaStoreDownloads(context, fileName, bytes)) return true
+        if (writeToPublicDownloads(fileName, bytes)) return true
+        if (writeToFile(File(context.getExternalFilesDir(null), "crash-logs/$fileName"), bytes)) return true
+        if (writeToFile(File(context.filesDir, "crash-logs/$fileName"), bytes)) return true
+        return false
+    }
+
     /** API 29+: MediaStore Downloads collection, no permission needed. */
     private fun writeToMediaStoreDownloads(context: Context, fileName: String, bytes: ByteArray): Boolean {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return false
