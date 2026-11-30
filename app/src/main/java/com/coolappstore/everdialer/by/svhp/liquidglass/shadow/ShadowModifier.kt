@@ -73,38 +73,47 @@ internal class ShadowNode(
     override fun ContentDrawScope.draw() {
         val shadow = shadow() ?: return drawContent()
 
-        val shadowLayer = shadowLayer
-        if (shadowLayer != null) {
-            val size = size
-            val density: Density = this
-            val layoutDirection = layoutDirection
+        // v14.2.6 CRASH FIX (defense in depth, same class as the
+        // HighlightNode crash): this draw() used to have NO try/catch at
+        // all — any throw in the layer record/draw killed the app mid
+        // draw. Guard it; on failure the content still draws, just
+        // without the shadow.
+        try {
+            val shadowLayer = shadowLayer
+            if (shadowLayer != null) {
+                val size = size
+                val density: Density = this
+                val layoutDirection = layoutDirection
 
-            val radius = shadow.radius.toPx()
-            val offsetX = shadow.offset.x.toPx()
-            val offsetY = shadow.offset.y.toPx()
-            val shadowSize = IntSize(
-                ceil(size.width + radius * 4f + offsetX).toInt(),
-                ceil(size.height + radius * 4f + offsetY).toInt()
-            )
-            val outline = shapeProvider.shape.createOutline(size, layoutDirection, density)
+                val radius = shadow.radius.toPx()
+                val offsetX = shadow.offset.x.toPx()
+                val offsetY = shadow.offset.y.toPx()
+                val shadowSize = IntSize(
+                    ceil(size.width + radius * 4f + offsetX).toInt(),
+                    ceil(size.height + radius * 4f + offsetY).toInt()
+                )
+                val outline = shapeProvider.shape.createOutline(size, layoutDirection, density)
 
-            configurePaint(shadow)
+                configurePaint(shadow)
 
-            shadowLayer.alpha = shadow.alpha
-            shadowLayer.blendMode = shadow.blendMode
-            shadowLayer.record(shadowSize) {
-                translate(radius * 2f + offsetX, radius * 2f + offsetY) {
-                    val canvas = drawContext.canvas
-                    canvas.drawOutline(outline, paint)
-                    canvas.translate(-offsetX, -offsetY)
-                    canvas.drawOutline(outline, ShadowMaskPaint)
-                    canvas.translate(offsetX, offsetY)
+                shadowLayer.alpha = shadow.alpha
+                shadowLayer.blendMode = shadow.blendMode
+                shadowLayer.record(shadowSize) {
+                    translate(radius * 2f + offsetX, radius * 2f + offsetY) {
+                        val canvas = drawContext.canvas
+                        canvas.drawOutline(outline, paint)
+                        canvas.translate(-offsetX, -offsetY)
+                        canvas.drawOutline(outline, ShadowMaskPaint)
+                        canvas.translate(offsetX, offsetY)
+                    }
+                }
+
+                translate(-radius * 2f, -radius * 2f) {
+                    drawLayer(shadowLayer)
                 }
             }
-
-            translate(-radius * 2f, -radius * 2f) {
-                drawLayer(shadowLayer)
-            }
+        } catch (t: Throwable) {
+            android.util.Log.e("ShadowNode", "Shadow draw failed safely", t)
         }
 
         drawContent()

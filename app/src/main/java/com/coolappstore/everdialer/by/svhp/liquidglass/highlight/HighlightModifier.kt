@@ -111,7 +111,23 @@ internal class HighlightNode(
                     null
                 }
 
-            configurePaint(highlight)
+            // v14.2.6 CRASH FIX (Sam: v14.2.5 app khulti hi nahi — crash on
+            // open): configurePaint() used to run OUTSIDE the try/catch
+            // below, and it compiles an AGSL RuntimeShader
+            // (HighlightStyle.Default.createShader -> RuntimeShader(str)).
+            // If that compile fails on the device GPU, the constructor
+            // throws RuntimeException straight out of the draw pass and
+            // the app dies before its first frame. v14.2.5 was the first
+            // version where glass actually drew at startup (master switch
+            // ON), so it was the first version to hit this. Guard it:
+            // on failure fall back to a plain stroke highlight (shader =
+            // null) and keep drawing — glass must never kill the app.
+            try {
+                configurePaint(highlight)
+            } catch (t: Throwable) {
+                android.util.Log.e("HighlightNode", "Highlight shader failed safely, using plain stroke", t)
+                paint.shader = null
+            }
 
             try {
                 highlightLayer.alpha = highlight.alpha

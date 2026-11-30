@@ -72,7 +72,12 @@ interface HighlightStyle {
             shape: Shape,
             runtimeShaderCache: RuntimeShaderCache
         ): Shader? {
-            return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            // v14.2.6 CRASH FIX: RuntimeShader() compiles AGSL in its
+            // constructor and throws on failure (bad driver / GPU). Never
+            // let that escape the draw pass — return null and the caller
+            // falls back to a plain stroke highlight.
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return null
+            return try {
                 runtimeShaderCache.obtainRuntimeShader(
                     "Default",
                     DefaultHighlightShaderString
@@ -83,7 +88,8 @@ interface HighlightStyle {
                     setFloatUniform("angle", angle * (PI / 180f).toFloat())
                     setFloatUniform("falloff", falloff)
                 }
-            } else {
+            } catch (t: Throwable) {
+                android.util.Log.e("HighlightStyle", "Default highlight shader failed, falling back to plain", t)
                 null
             }
         }
@@ -103,7 +109,10 @@ interface HighlightStyle {
             shape: Shape,
             runtimeShaderCache: RuntimeShaderCache
         ): Shader? {
-            return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            // v14.2.6 CRASH FIX: same guard as Default above — a shader
+            // compile failure must degrade to plain, never crash the draw.
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return null
+            return try {
                 runtimeShaderCache.obtainRuntimeShader(
                     "Ambient",
                     AmbientHighlightShaderString
@@ -113,7 +122,8 @@ interface HighlightStyle {
                     setFloatUniform("angle", 45f * (PI / 180f).toFloat())
                     setFloatUniform("falloff", 1f)
                 }
-            } else {
+            } catch (t: Throwable) {
+                android.util.Log.e("HighlightStyle", "Ambient highlight shader failed, falling back to plain", t)
                 null
             }
         }
