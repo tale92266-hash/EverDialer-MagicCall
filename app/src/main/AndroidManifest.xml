@@ -111,6 +111,18 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.RivoPhone">
 
+        <!-- v14.2.7 crash reporter (Sam's order): ContentProviders are
+             created BEFORE Application.onCreate, so this installs the
+             uncaught-exception handler early enough to catch even a
+             startup crash. It writes the stack trace to the Download
+             folder (MediaStore, no permission needed). High initOrder
+             so it runs before any other provider. -->
+        <provider
+            android:name=".crash.CrashInitProvider"
+            android:authorities="com.coolappstore.everdialer.by.svhp.crashinitprovider"
+            android:exported="false"
+            android:initOrder="100" />
+
         <activity
             android:name=".MainActivity"
             android:exported="true"
