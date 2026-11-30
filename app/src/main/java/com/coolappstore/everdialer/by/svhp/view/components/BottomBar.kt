@@ -166,6 +166,9 @@ fun BottomBar(navController: NavController) {
     val blurEffects  = remember(settingsState) { prefs.getBoolean(PreferenceManager.KEY_BLUR_EFFECTS, false) }
     val blurBottomNav = remember(settingsState) { prefs.getBoolean(PreferenceManager.KEY_BLUR_BOTTOM_NAV, true) }
     val lgBottomNavConfig = remember(settingsState) { prefs.getLiquidGlassConfig(PreferenceManager.KEY_LG_BOTTOM_NAV) }
+    // v14.2.11: isolation test flags (Blur / Highlight / Lens) — the
+    // two glass drawBackdrop sites below are gated by these.
+    val lgTest = rememberLiquidGlassTestEffects()
     val blurBottomNavConfig = remember(settingsState) { prefs.getBlurConfig(PreferenceManager.KEY_BLUR_BOTTOM_NAV) }
     val slideToOpen      = remember(settingsState) { prefs.getBoolean(PreferenceManager.KEY_SLIDE_TO_OPEN, true) }
     val globalBackdrop   = LocalLiquidGlassBackdrop.current
@@ -743,18 +746,11 @@ fun BottomBar(navController: NavController) {
                         modifier        = mainPillModifier.drawBackdrop(
                             backdrop = globalBackdrop,
                             shape    = { pillShape },
-                            effects  = {
-                                val d = density
-                                colorControls(brightness = lgBottomNavConfig.brightness, saturation = lgBottomNavConfig.saturation)
-                                if (lgBottomNavConfig.blurRadiusDp > 0f) blur(lgBottomNavConfig.blurRadiusDp * d)
-                                lens(
-                                    refractionHeight = lgBottomNavConfig.refractionHeightDp * d,
-                                    refractionAmount = lgBottomNavConfig.refractionAmountDp * d,
-                                    chromaticAberration = lgBottomNavConfig.chromaticAberration,
-                                    depthEffect = lgBottomNavConfig.depthEffect
-                                )
-                            },
-                            highlight = { Highlight.Default },
+                            // v14.2.11: blur/lens gated by the isolation
+                            // test toggles; highlight null unless its
+                            // toggle is ON.
+                            effects  = { liquidGlassEffects(lgBottomNavConfig, lgTest) },
+                            highlight = if (lgTest.highlight) { Highlight.Default } else null,
                             shadow    = null
                         )
                     ) { pillContent() }
@@ -1202,18 +1198,11 @@ fun BottomBar(navController: NavController) {
                     modifier        = standardBarModifier.drawBackdrop(
                         backdrop = globalBackdrop,
                         shape    = { standardBarShape },
-                        effects  = {
-                            val d = density
-                            colorControls(brightness = lgBottomNavConfig.brightness, saturation = lgBottomNavConfig.saturation)
-                            if (lgBottomNavConfig.blurRadiusDp > 0f) blur(lgBottomNavConfig.blurRadiusDp * d)
-                            lens(
-                                refractionHeight = lgBottomNavConfig.refractionHeightDp * d,
-                                refractionAmount = lgBottomNavConfig.refractionAmountDp * d,
-                                chromaticAberration = lgBottomNavConfig.chromaticAberration,
-                                depthEffect = lgBottomNavConfig.depthEffect
-                            )
-                        },
-                        highlight = { Highlight.Default },
+                        // v14.2.11: blur/lens gated by the isolation
+                        // test toggles; highlight null unless its
+                        // toggle is ON.
+                        effects  = { liquidGlassEffects(lgBottomNavConfig, lgTest) },
+                        highlight = if (lgTest.highlight) { Highlight.Default } else null,
                         shadow    = null
                     )
                 ) { standardBarContent() }

@@ -1522,6 +1522,8 @@ fun RivoDropdownMenu(
     val blurEffects = remember(settingsVer) { prefs.getBoolean(PreferenceManager.KEY_BLUR_EFFECTS, false) }
     val blurDropdownMenu = remember(settingsVer) { prefs.getBoolean(PreferenceManager.KEY_BLUR_DROPDOWN_MENU, true) }
     val lgDropdownConfig = remember(settingsVer) { prefs.getLiquidGlassConfig(PreferenceManager.KEY_LG_DROPDOWN_MENU) }
+    // v14.2.11: isolation test flags (Blur / Highlight / Lens).
+    val lgTest = rememberLiquidGlassTestEffects()
     val blurDropdownConfig = remember(settingsVer) { prefs.getBlurConfig(PreferenceManager.KEY_BLUR_DROPDOWN_MENU) }
     var showContent by remember { mutableStateOf(false) }
 
@@ -1626,18 +1628,12 @@ fun RivoDropdownMenu(
                                         .drawBackdrop(
                                             backdrop = globalBackdrop!!,
                                             shape = { menuShape },
-                                            effects = {
-                                                val d = density
-                                                colorControls(brightness = lgDropdownConfig.brightness, saturation = lgDropdownConfig.saturation)
-                                                if (lgDropdownConfig.blurRadiusDp > 0f) blur(lgDropdownConfig.blurRadiusDp * d)
-                                                lens(
-                                                    refractionHeight = lgDropdownConfig.refractionHeightDp * d,
-                                                    refractionAmount = lgDropdownConfig.refractionAmountDp * d,
-                                                    chromaticAberration = lgDropdownConfig.chromaticAberration,
-                                                    depthEffect = lgDropdownConfig.depthEffect
-                                                )
-                                            },
-                                            highlight = { Highlight.Plain }
+                                            // v14.2.11: blur/lens gated by
+                                            // the isolation test toggles;
+                                            // highlight null unless its
+                                            // toggle is ON.
+                                            effects = { liquidGlassEffects(lgDropdownConfig, lgTest) },
+                                            highlight = if (lgTest.highlight) { Highlight.Plain } else null
                                         ),
                                     shape = menuShape,
                                     color = Color.Black.copy(alpha = 0.25f),

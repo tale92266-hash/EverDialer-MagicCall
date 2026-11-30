@@ -113,6 +113,7 @@ import com.coolappstore.everdialer.by.svhp.liquidglass.backdrops.layerBackdrop
 import com.coolappstore.everdialer.by.svhp.liquidglass.backdrops.rememberLayerBackdrop
 import com.coolappstore.everdialer.by.svhp.view.components.RivoAvatar
 import com.coolappstore.everdialer.by.svhp.view.components.liquidGlassSurface
+import com.coolappstore.everdialer.by.svhp.view.components.rememberLiquidGlassTestEffects
 import com.coolappstore.everdialer.by.svhp.view.theme.Rivo4Theme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -477,6 +478,8 @@ private fun MagicCallControlButton(
     glassConfig: LiquidGlassElementConfig? = null
 ) {
     val useGlass = glassEnabled && !active && backdrop != null && glassConfig != null
+    // v14.2.11: isolation test flags (Blur / Highlight / Lens).
+    val lgTest = rememberLiquidGlassTestEffects()
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier.clickable(onClick = onClick)
@@ -492,7 +495,8 @@ private fun MagicCallControlButton(
                             shape = { CircleShape },
                             config = glassConfig!!,
                             enabled = true,
-                            surfaceColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.35f)
+                            surfaceColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.35f),
+                            test = lgTest
                         )
                     } else {
                         Modifier.background(
@@ -548,6 +552,8 @@ private fun MagicCallScreenContent(
     val buttonsGlassConfig = remember(settingsVer) {
         prefs.getLiquidGlassConfig(PreferenceManager.KEY_LG_MAGIC_BUTTONS)
     }
+    // v14.2.11: isolation test flags (Blur / Highlight / Lens).
+    val lgTest = rememberLiquidGlassTestEffects()
     val ambientLabel = remember {
         MagicCallAmbientPreset.label(
             prefs.getString(PreferenceManager.KEY_MAGIC_CALL_AMBIENT, MagicCallAmbientPreset.TRAFFIC)
@@ -800,7 +806,8 @@ private fun MagicCallScreenContent(
                             shape = { RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp) },
                             config = buttonsGlassConfig,
                             enabled = buttonsGlassOn,
-                            surfaceColor = if (buttonsGlassOn) MaterialTheme.colorScheme.surface.copy(alpha = 0.5f) else null
+                            surfaceColor = if (buttonsGlassOn) MaterialTheme.colorScheme.surface.copy(alpha = 0.5f) else null,
+                            test = lgTest
                         )
                 ) {
                     Column(modifier = Modifier.fillMaxWidth()) {

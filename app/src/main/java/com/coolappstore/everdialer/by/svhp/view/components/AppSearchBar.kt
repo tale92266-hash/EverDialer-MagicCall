@@ -106,6 +106,8 @@ fun AppSearchBar(
     val searchGlassConfig = remember(settingsVer) {
         prefs.getLiquidGlassConfig(PreferenceManager.KEY_LG_SEARCH_BAR)
     }
+    // v14.2.11: isolation test flags (Blur / Highlight / Lens).
+    val lgTest = rememberLiquidGlassTestEffects()
 
     val defaultSource = remember { MutableInteractionSource() }
     val activeSource = interactionSource ?: defaultSource
@@ -126,7 +128,8 @@ fun AppSearchBar(
                 backdrop = searchBackdrop,
                 shape = { CircleShape },
                 config = searchGlassConfig,
-                enabled = useSearchGlass
+                enabled = useSearchGlass,
+                test = lgTest
             )
             .then(
                 if (onGloballyPositioned != null) Modifier.onGloballyPositioned(onGloballyPositioned)

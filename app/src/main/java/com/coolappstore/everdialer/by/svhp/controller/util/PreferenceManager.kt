@@ -1410,6 +1410,17 @@ class PreferenceManager(context: Context) {
         // v14.2.8 one-time migration flag: master glass switch reset to
         // OFF once (v14.2.5's ON migration started the native crash).
         const val KEY_LIQUID_GLASS_TEST_1428   = "liquid_glass_test_1428_done"
+        // v14.2.11 per-effect isolation test — Sam turns ONE effect ON
+        // at a time (master ON) to find which shader crashes natively.
+        // All default OFF: master ON + all three OFF runs only the
+        // colour matrix (ColorMatrixColorFilter — no shader at all),
+        // so if it still crashes, the culprit is the backdrop layer
+        // itself, not any effect. Blur = platform RenderEffect
+        // (createBlurEffect); Highlight = Highlight shader;
+        // Lens = lens refraction RuntimeShader.
+        const val KEY_LG_TEST_BLUR      = "liquid_glass_test_blur"
+        const val KEY_LG_TEST_HIGHLIGHT = "liquid_glass_test_highlight"
+        const val KEY_LG_TEST_LENS      = "liquid_glass_test_lens"
         const val KEY_BLUR_EFFECTS            = "blur_effects_ui"
         // Material Blur effect elements
         const val KEY_BLUR_BOTTOM_NAV          = "blur_bottom_nav"

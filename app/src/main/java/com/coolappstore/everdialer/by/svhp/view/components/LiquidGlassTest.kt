@@ -61,24 +61,80 @@ import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 
 /**
+ * v14.2.11 — per-effect isolation test flags (Sam's order, 2026-11-30).
+ * Marker #3 proved glass ON = native crash a third time (launch
+ * started glass OFF, first frame fine, Sam turned glass ON in
+ * Settings, crash within 17s; guard fired on the FIRST relaunch —
+ * v14.2.10's guard fix works). Which shader kills the RenderThread
+ * is still unknown, so the three suspect effects are now separately
+ * switchable from Settings > Liquid & Blur Effects (all default
+ * OFF): Blur = platform RenderEffect.createBlurEffect (no
+ * RuntimeShader); Highlight = Highlight shader; Lens = lens
+ * refraction RuntimeShader. colorControls is NOT gated — it is a
+ * ColorMatrixColorFilter (no shader), the safe baseline every test
+ * step shares. With master ON + all three OFF only the colour
+ * matrix runs: if it still crashes, the culprit is the backdrop
+ * layer itself, not any effect.
+ */
+data class LgTestEffects(
+    val blur: Boolean = false,
+    val highlight: Boolean = false,
+    val lens: Boolean = false
+)
+
+/** Reactive read of the three v14.2.11 test toggles (same pattern as rememberLiquidGlassEnabled). */
+@Composable
+fun rememberLiquidGlassTestEffects(): LgTestEffects {
+    val prefs = koinInject<PreferenceManager>()
+    val settingsVer by prefs.settingsChanged.collectAsState()
+    return remember(settingsVer) {
+        LgTestEffects(
+            blur = prefs.getBoolean(PreferenceManager.KEY_LG_TEST_BLUR, false),
+            highlight = prefs.getBoolean(PreferenceManager.KEY_LG_TEST_HIGHLIGHT, false),
+            lens = prefs.getBoolean(PreferenceManager.KEY_LG_TEST_LENS, false)
+        )
+    }
+}
+
+/**
+ * The shared glass effect recipe, gated by [test]: colour matrix
+ * always, blur only when the Blur test toggle is ON, lens only when
+ * the Lens test toggle is ON. Used by every glass surface — the
+ * shared liquidGlassSurface helper and every inline drawBackdrop
+ * effects lambda (BottomBar, dropdown, FABs, dialpad buttons,
+ * settings preview) — so no glass surface can run an effect the
+ * test toggles say is OFF.
+ */
+fun com.coolappstore.everdialer.by.svhp.liquidglass.BackdropEffectScope.liquidGlassEffects(
+    config: LiquidGlassElementConfig,
+    test: LgTestEffects
+) {
+    val d = density
+    colorControls(brightness = config.brightness, saturation = config.saturation)
+    if (test.blur && config.blurRadiusDp > 0f) blur(config.blurRadiusDp * d)
+    if (test.lens) {
+        lens(
+            refractionHeight = config.refractionHeightDp * d,
+            refractionAmount = config.refractionAmountDp * d,
+            chromaticAberration = config.chromaticAberration,
+            depthEffect = config.depthEffect
+        )
+    }
+}
+
+/**
  * The BottomBar pill's effect recipe, shared by every v14.2.5 glass
  * surface: saturation/brightness from the element config, blur, then
  * the refraction lens. (The docs tutorial also calls vibrancy(); the
  * app's own config already carries saturation 1.3–1.4, which is the
- * same job — adding both oversaturates.)
+ * same job — adding both oversaturates.) v14.2.11: blur/lens gated
+ * by the isolation test toggles (see LgTestEffects above).
  */
 fun liquidGlassEffectBlock(
-    config: LiquidGlassElementConfig
+    config: LiquidGlassElementConfig,
+    test: LgTestEffects
 ): com.coolappstore.everdialer.by.svhp.liquidglass.BackdropEffectScope.() -> Unit = {
-    val d = density
-    colorControls(brightness = config.brightness, saturation = config.saturation)
-    if (config.blurRadiusDp > 0f) blur(config.blurRadiusDp * d)
-    lens(
-        refractionHeight = config.refractionHeightDp * d,
-        refractionAmount = config.refractionAmountDp * d,
-        chromaticAberration = config.chromaticAberration,
-        depthEffect = config.depthEffect
-    )
+    liquidGlassEffects(config, test)
 }
 
 /**
@@ -96,14 +152,20 @@ fun Modifier.liquidGlassSurface(
     shape: () -> Shape,
     config: LiquidGlassElementConfig,
     enabled: Boolean,
-    surfaceColor: Color? = null
+    surfaceColor: Color? = null,
+    // v14.2.11 — required: the isolation test flags. No default:
+    // a missed call site must fail compile, never silently run all
+    // effects and confound the test.
+    test: LgTestEffects
 ): Modifier {
     if (!enabled || backdrop == null) return this
     return this.drawBackdrop(
         backdrop = backdrop,
         shape = shape,
-        effects = liquidGlassEffectBlock(config),
-        highlight = { Highlight.Default },
+        effects = liquidGlassEffectBlock(config, test),
+        // v14.2.11: Highlight shader runs only when the Highlight
+        // test toggle is ON; null disables it entirely.
+        highlight = if (test.highlight) { Highlight.Default } else null,
         shadow = null,
         onDrawSurface = if (surfaceColor != null) {
             { drawRect(surfaceColor) }
@@ -156,6 +218,8 @@ fun GlassAlertDialog(
     } && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     val backdrop = LocalLiquidGlassBackdrop.current
     val useGlass = glassOn && backdrop != null
+    // v14.2.11: isolation test flags for the dialog glass surface.
+    val lgTest = rememberLiquidGlassTestEffects()
     val dialogConfig = remember(settingsVer) {
         prefs.getLiquidGlassConfig(PreferenceManager.KEY_LG_DIALOG)
     }
@@ -194,7 +258,8 @@ fun GlassAlertDialog(
                 shape = { RoundedCornerShape(28.dp) },
                 config = dialogConfig,
                 enabled = useGlass,
-                surfaceColor = if (useGlass) frostColor else null
+                surfaceColor = if (useGlass) frostColor else null,
+                test = lgTest
             ),
         containerColor = if (useGlass) Color.Transparent else MaterialTheme.colorScheme.surfaceContainerHigh,
         shape = shape,

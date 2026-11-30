@@ -34,6 +34,7 @@ import com.coolappstore.everdialer.by.svhp.view.components.performAppHaptic
 import com.coolappstore.everdialer.by.svhp.view.components.RivoAnimatedSection
 import com.coolappstore.everdialer.by.svhp.view.components.RivoExpressiveCard
 import com.coolappstore.everdialer.by.svhp.view.components.RivoSwitchListItem
+import com.coolappstore.everdialer.by.svhp.view.components.rememberLiquidGlassTestEffects
 import com.coolappstore.everdialer.by.svhp.view.theme.SettingsTransitionStyle
 import com.coolappstore.everdialer.by.svhp.view.theme.settingsMotionBlur
 import com.ramcosta.composedestinations.annotation.Destination
@@ -147,6 +148,20 @@ fun LiquidGlassElementsScreen(
     }
     var isBlurMainEnabled by remember {
         mutableStateOf(prefs.getBoolean(PreferenceManager.KEY_BLUR_EFFECTS, false))
+    }
+
+    // v14.2.11 — per-effect isolation test toggles (all default OFF).
+    // Sam turns ONE ON at a time (master ON), presses Back, and the
+    // effect that crashes is the culprit. Independent toggles: the
+    // test plan says one at a time, the code does not enforce it.
+    var isTestBlurEnabled by remember {
+        mutableStateOf(prefs.getBoolean(PreferenceManager.KEY_LG_TEST_BLUR, false))
+    }
+    var isTestHighlightEnabled by remember {
+        mutableStateOf(prefs.getBoolean(PreferenceManager.KEY_LG_TEST_HIGHLIGHT, false))
+    }
+    var isTestLensEnabled by remember {
+        mutableStateOf(prefs.getBoolean(PreferenceManager.KEY_LG_TEST_LENS, false))
     }
 
     val lgStates = remember {
@@ -264,6 +279,80 @@ fun LiquidGlassElementsScreen(
                                 onCheckedChange = { newValue ->
                                     isLgMainEnabled = newValue
                                     prefs.setBoolean(PreferenceManager.KEY_LIQUID_GLASS, newValue)
+                                }
+                            )
+                        }
+                    }
+                }
+
+                // ── v14.2.11 Isolation Test ───────────────────────────────
+                // Master ON + ONE effect ON at a time, then Back: the
+                // effect that crashes is the culprit. All three OFF =
+                // colour matrix only (no shader at all).
+                item(key = "lg_test_header") {
+                    RivoAnimatedSection(delayMs = 25L) {
+                        androidx.compose.foundation.layout.Column(
+                            modifier = Modifier.padding(start = 4.dp, top = 4.dp, bottom = 2.dp)
+                        ) {
+                            Text(
+                                text = "Isolation Test",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            Text(
+                                text = "Turn ON only ONE effect at a time, then press Back. The one that crashes is the culprit.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+
+                item(key = "lg_test_effects") {
+                    RivoAnimatedSection(delayMs = 28L) {
+                        RivoExpressiveCard {
+                            RivoSwitchListItem(
+                                headline = "Test: Blur",
+                                supporting = "Platform blur effect (no shader)",
+                                leadingIcon = Icons.Outlined.BlurOn,
+                                iconContainerColor = Color(0xFF5C6BC0),
+                                checked = isTestBlurEnabled,
+                                enabled = isLgMainEnabled,
+                                onCheckedChange = { newValue ->
+                                    isTestBlurEnabled = newValue
+                                    prefs.setBoolean(PreferenceManager.KEY_LG_TEST_BLUR, newValue)
+                                }
+                            )
+                            HorizontalDivider(
+                                modifier = Modifier.padding(horizontal = 16.dp),
+                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isLgMainEnabled) 0.5f else 0.2f)
+                            )
+                            RivoSwitchListItem(
+                                headline = "Test: Highlight",
+                                supporting = "Highlight shader effect",
+                                leadingIcon = Icons.Outlined.WbSunny,
+                                iconContainerColor = Color(0xFFFFB300),
+                                checked = isTestHighlightEnabled,
+                                enabled = isLgMainEnabled,
+                                onCheckedChange = { newValue ->
+                                    isTestHighlightEnabled = newValue
+                                    prefs.setBoolean(PreferenceManager.KEY_LG_TEST_HIGHLIGHT, newValue)
+                                }
+                            )
+                            HorizontalDivider(
+                                modifier = Modifier.padding(horizontal = 16.dp),
+                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isLgMainEnabled) 0.5f else 0.2f)
+                            )
+                            RivoSwitchListItem(
+                                headline = "Test: Lens (Refraction)",
+                                supporting = "Lens refraction shader effect",
+                                leadingIcon = Icons.Outlined.Lens,
+                                iconContainerColor = Color(0xFF00BCD4),
+                                checked = isTestLensEnabled,
+                                enabled = isLgMainEnabled,
+                                onCheckedChange = { newValue ->
+                                    isTestLensEnabled = newValue
+                                    prefs.setBoolean(PreferenceManager.KEY_LG_TEST_LENS, newValue)
                                 }
                             )
                         }
@@ -407,6 +496,9 @@ private fun EffectElementPreview(
     val previewBackdrop = rememberLayerBackdrop()
     val density = LocalDensity.current.density
     val isAndroidS = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    // v14.2.11: isolation test flags — the preview draws exactly the
+    // effects the test toggles allow, like every other glass surface.
+    val lgTest = rememberLiquidGlassTestEffects()
     val prefs: PreferenceManager = koinInject()
     val isCircleButtons = remember {
         prefs.getBoolean(PreferenceManager.KEY_DIALPAD_CIRCLE_BUTTONS, false)
@@ -436,8 +528,9 @@ private fun EffectElementPreview(
             shape = { previewShape },
             effects = {
                 colorControls(brightness = brightness, saturation = saturation)
-                if (blurRadius > 0f) blur(blurRadius * density)
-                if (refractionHeight != null && refractionAmount != null) {
+                // v14.2.11: blur/lens gated by the isolation test toggles.
+                if (lgTest.blur && blurRadius > 0f) blur(blurRadius * density)
+                if (lgTest.lens && refractionHeight != null && refractionAmount != null) {
                     lens(
                         refractionHeight = refractionHeight * density,
                         refractionAmount = refractionAmount * density,
@@ -446,7 +539,7 @@ private fun EffectElementPreview(
                     )
                 }
             },
-            highlight = { Highlight.Default }
+            highlight = if (lgTest.highlight) { Highlight.Default } else null
         )
     } else {
         Modifier

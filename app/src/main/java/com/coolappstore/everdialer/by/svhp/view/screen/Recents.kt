@@ -391,6 +391,8 @@ fun RecentScreen(navController: NavController, navigator: DestinationsNavigator)
             val blurEffects = remember(settingsVer) { prefs.getBoolean(com.coolappstore.everdialer.by.svhp.controller.util.PreferenceManager.KEY_BLUR_EFFECTS, false) }
             val blurRecentsFab = remember(settingsVer) { prefs.getBoolean(com.coolappstore.everdialer.by.svhp.controller.util.PreferenceManager.KEY_BLUR_RECENTS_FAB, true) }
             val lgRecentsConfig = remember(settingsVer) { prefs.getLiquidGlassConfig(PreferenceManager.KEY_LG_RECENTS_FAB) }
+            // v14.2.11: isolation test flags (Blur / Highlight / Lens).
+            val lgTest = rememberLiquidGlassTestEffects()
             val blurRecentsConfig = remember(settingsVer) { prefs.getBlurConfig(PreferenceManager.KEY_BLUR_RECENTS_FAB) }
             val isDark = androidx.core.graphics.ColorUtils.calculateLuminance(MaterialTheme.colorScheme.surface.toArgb()) < 0.5
             val isSaturatedActive = remember(settingsVer, isDark) { prefs.isSaturatedForTheme(isDark) }
@@ -439,18 +441,11 @@ fun RecentScreen(navController: NavController, navigator: DestinationsNavigator)
                     modifier = baseModifier.drawBackdrop(
                         backdrop = recentsBackdrop,
                         shape = { fabShape },
-                        effects = {
-                            val d = density
-                            colorControls(brightness = lgRecentsConfig.brightness, saturation = lgRecentsConfig.saturation)
-                            if (lgRecentsConfig.blurRadiusDp > 0f) blur(lgRecentsConfig.blurRadiusDp * d)
-                            lens(
-                                refractionHeight = lgRecentsConfig.refractionHeightDp * d,
-                                refractionAmount = lgRecentsConfig.refractionAmountDp * d,
-                                chromaticAberration = lgRecentsConfig.chromaticAberration,
-                                depthEffect = lgRecentsConfig.depthEffect
-                            )
-                        },
-                        highlight = { Highlight.Default }
+                        // v14.2.11: blur/lens gated by the isolation
+                        // test toggles; highlight null unless its
+                        // toggle is ON.
+                        effects = { liquidGlassEffects(lgRecentsConfig, lgTest) },
+                        highlight = if (lgTest.highlight) { Highlight.Default } else null
                     )
                 ) { Icon(Icons.Default.Dialpad, "Dialpad") }
             } else if (useBlur) {

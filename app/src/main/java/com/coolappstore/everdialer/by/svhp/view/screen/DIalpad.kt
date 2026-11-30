@@ -136,6 +136,8 @@ import com.coolappstore.everdialer.by.svhp.view.components.SimPickerDialog
 import com.coolappstore.everdialer.by.svhp.controller.util.getPhoneAccountForSimSlot
 import com.coolappstore.everdialer.by.svhp.view.components.TopBar
 import com.coolappstore.everdialer.by.svhp.view.components.liquidGlassSurface
+import com.coolappstore.everdialer.by.svhp.view.components.liquidGlassEffects
+import com.coolappstore.everdialer.by.svhp.view.components.rememberLiquidGlassTestEffects
 import com.coolappstore.everdialer.by.svhp.view.components.RivoDropdownMenu
 import com.coolappstore.everdialer.by.svhp.view.components.RivoDropdownMenuItem
 import com.coolappstore.everdialer.by.svhp.view.components.getSearchFilterState
@@ -859,6 +861,8 @@ fun DialPadContent(
     val dialpadSearchGlassConfig = remember(settingsVerForFilter) {
         prefs.getLiquidGlassConfig(PreferenceManager.KEY_LG_SEARCH_BAR)
     }
+    // v14.2.11: isolation test flags (Blur / Highlight / Lens).
+    val lgTest = rememberLiquidGlassTestEffects()
     val dialpadSearchBarGlassBg = dialpadSearchBarBg.copy(alpha = 0.35f)
     val callLogVM: CallLogViewModel = koinActivityViewModel()
     val callLogsForSearch by callLogVM.allCallLogs.collectAsState()
@@ -1508,7 +1512,8 @@ fun DialPadContent(
                                 backdrop = dialpadSearchBackdrop,
                                 shape = { CircleShape },
                                 config = dialpadSearchGlassConfig,
-                                enabled = dialpadSearchGlass
+                                enabled = dialpadSearchGlass,
+                                test = lgTest
                             )
                             // Once the hosting sheet starts closing, permanently refuse focus —
                             // stronger than reactively clearing/hiding after the fact, since it
@@ -2046,7 +2051,8 @@ fun DialPadContent(
                             backdrop = dialpadSearchBackdrop,
                             shape = { CircleShape },
                             config = dialpadSearchGlassConfig,
-                            enabled = dialpadSearchGlass
+                            enabled = dialpadSearchGlass,
+                            test = lgTest
                         )
                         // Once the hosting sheet starts closing, permanently refuse focus — stronger
                         // than reactively clearing/hiding after the fact, since it guarantees the
@@ -3045,6 +3051,8 @@ fun DialerActionExpressive(
     val isSaturatedActive = remember(settingsState, isDark) { prefs.isSaturatedForTheme(isDark) }
     val isSaturatedContainer = remember(settingsState) { prefs.getSaturatedTarget() == PreferenceManager.SATURATED_TARGET_CONTAINER }
     val lgCallButtonConfig = remember(settingsState) { prefs.getLiquidGlassConfig(PreferenceManager.KEY_LG_DIALPAD_CALL_BUTTON) }
+    // v14.2.11: isolation test flags (Blur / Highlight / Lens).
+    val lgTest = rememberLiquidGlassTestEffects()
     val blurCallButtonConfig = remember(settingsState) { prefs.getBlurConfig(PreferenceManager.KEY_BLUR_DIALPAD_CALL_BUTTON) }
 
     val triggerTapPulse = {
@@ -3152,18 +3160,11 @@ fun DialerActionExpressive(
                     .drawBackdrop(
                         backdrop = liquidGlassBackdrop,
                         shape = { buttonShape },
-                        effects = {
-                            val d = density
-                            colorControls(brightness = lgCallButtonConfig.brightness, saturation = lgCallButtonConfig.saturation)
-                            if (lgCallButtonConfig.blurRadiusDp > 0f) blur(lgCallButtonConfig.blurRadiusDp * d)
-                            lens(
-                                refractionHeight = lgCallButtonConfig.refractionHeightDp * d,
-                                refractionAmount = lgCallButtonConfig.refractionAmountDp * d,
-                                chromaticAberration = lgCallButtonConfig.chromaticAberration,
-                                depthEffect = lgCallButtonConfig.depthEffect
-                            )
-                        },
-                        highlight = { Highlight.Default }
+                        // v14.2.11: blur/lens gated by the isolation
+                        // test toggles; highlight null unless its
+                        // toggle is ON.
+                        effects = { liquidGlassEffects(lgCallButtonConfig, lgTest) },
+                        highlight = if (lgTest.highlight) { Highlight.Default } else null
                     )
                     .combinedClickable(
                         onClick = wrappedOnClick,
@@ -3259,6 +3260,8 @@ fun DialPadKey(
     val settingsState by prefs.settingsChanged.collectAsState()
     val isSaturatedActive = remember(settingsState, isDark) { prefs.isSaturatedForTheme(isDark) }
     val isSaturatedContainer = remember(settingsState) { prefs.getSaturatedTarget() == PreferenceManager.SATURATED_TARGET_CONTAINER }
+    // v14.2.11: isolation test flags (Blur / Highlight / Lens).
+    val lgTest = rememberLiquidGlassTestEffects()
 
     val keyWidth = overrideWidth ?: if (compact) 82.dp else 100.dp
     val keyHeight = overrideHeight ?: if (compact) 52.dp else 68.dp
@@ -3503,18 +3506,12 @@ fun DialPadKey(
                         backdrop = liquidGlassBackdrop,
                         shape = { buttonShape },
                         effects = {
-                            val d = density.density
                             val cfg = lgConfig ?: prefs.getLiquidGlassConfig(PreferenceManager.KEY_LG_DIALPAD_CALL_BUTTON)
-                            colorControls(brightness = cfg.brightness, saturation = cfg.saturation)
-                            if (cfg.blurRadiusDp > 0f) blur(cfg.blurRadiusDp * d)
-                            lens(
-                                refractionHeight = cfg.refractionHeightDp * d,
-                                refractionAmount = cfg.refractionAmountDp * d,
-                                chromaticAberration = cfg.chromaticAberration,
-                                depthEffect = cfg.depthEffect
-                            )
+                            // v14.2.11: blur/lens gated by the isolation
+                            // test toggles.
+                            liquidGlassEffects(cfg, lgTest)
                         },
-                        highlight = { Highlight.Default }
+                        highlight = if (lgTest.highlight) { Highlight.Default } else null
                     )
                     .combinedClickable(
                         interactionSource = interactionSource,

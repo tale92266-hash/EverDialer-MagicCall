@@ -87,6 +87,7 @@ import com.coolappstore.everdialer.by.svhp.controller.util.getOrderedSimAccounts
 import com.coolappstore.everdialer.by.svhp.liquidglass.LocalLiquidGlassBackdrop
 import com.coolappstore.everdialer.by.svhp.view.components.GlassAlertDialog
 import com.coolappstore.everdialer.by.svhp.view.components.liquidGlassSurface
+import com.coolappstore.everdialer.by.svhp.view.components.rememberLiquidGlassTestEffects
 import org.koin.compose.koinInject
 
 private data class MagicSheetRow(
@@ -124,6 +125,8 @@ fun MagicCallSheet(
     val sheetGlassConfig = remember(settingsVer) {
         prefs.getLiquidGlassConfig(PreferenceManager.KEY_LG_MAGIC_SHEET)
     }
+    // v14.2.11: isolation test flags (Blur / Highlight / Lens).
+    val lgTest = rememberLiquidGlassTestEffects()
     val sheetFrostColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.5f)
 
     var pendingOption by remember { mutableStateOf<MagicCallOption?>(null) }
@@ -311,7 +314,8 @@ fun MagicCallSheet(
                     shape = { RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp) },
                     config = sheetGlassConfig,
                     enabled = useSheetGlass,
-                    surfaceColor = if (useSheetGlass) sheetFrostColor else null
+                    surfaceColor = if (useSheetGlass) sheetFrostColor else null,
+                    test = lgTest
                 )
                 .padding(horizontal = 20.dp)
                 .padding(bottom = 28.dp)

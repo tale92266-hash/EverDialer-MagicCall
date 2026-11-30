@@ -201,6 +201,8 @@ fun ContactScreen(navController: NavController, navigator: DestinationsNavigator
             val blurEffects = remember(settingsVer) { prefs_ui.getBoolean(PreferenceManager.KEY_BLUR_EFFECTS, false) }
             val blurContactsFab = remember(settingsVer) { prefs_ui.getBoolean(PreferenceManager.KEY_BLUR_CONTACTS_FAB, true) }
             val lgContactsConfig = remember(settingsVer) { prefs_ui.getLiquidGlassConfig(PreferenceManager.KEY_LG_CONTACTS_FAB) }
+            // v14.2.11: isolation test flags (Blur / Highlight / Lens).
+            val lgTest = rememberLiquidGlassTestEffects()
             val blurContactsConfig = remember(settingsVer) { prefs_ui.getBlurConfig(PreferenceManager.KEY_BLUR_CONTACTS_FAB) }
             val isDark = androidx.core.graphics.ColorUtils.calculateLuminance(MaterialTheme.colorScheme.surface.toArgb()) < 0.5
             val isSaturatedActive = remember(settingsVer, isDark) { prefs_ui.isSaturatedForTheme(isDark) }
@@ -241,18 +243,11 @@ fun ContactScreen(navController: NavController, navigator: DestinationsNavigator
                     modifier = baseModifier.drawBackdrop(
                         backdrop = contactBackdrop,
                         shape = { fabShape },
-                        effects = {
-                            val d = density
-                            colorControls(brightness = lgContactsConfig.brightness, saturation = lgContactsConfig.saturation)
-                            if (lgContactsConfig.blurRadiusDp > 0f) blur(lgContactsConfig.blurRadiusDp * d)
-                            lens(
-                                refractionHeight = lgContactsConfig.refractionHeightDp * d,
-                                refractionAmount = lgContactsConfig.refractionAmountDp * d,
-                                chromaticAberration = lgContactsConfig.chromaticAberration,
-                                depthEffect = lgContactsConfig.depthEffect
-                            )
-                        },
-                        highlight = { Highlight.Default }
+                        // v14.2.11: blur/lens gated by the isolation
+                        // test toggles; highlight null unless its
+                        // toggle is ON.
+                        effects = { liquidGlassEffects(lgContactsConfig, lgTest) },
+                        highlight = if (lgTest.highlight) { Highlight.Default } else null
                     )
                 ) { Icon(Icons.Default.PersonAdd, "Add Contact") }
             } else if (useBlur) {

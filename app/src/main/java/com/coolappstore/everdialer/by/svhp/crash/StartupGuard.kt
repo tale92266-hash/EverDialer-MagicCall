@@ -89,24 +89,34 @@ object StartupGuard {
     private const val PREFS_NAME = "rivo_prefs"
     private const val KEY_LIQUID_GLASS = "liquid_glass_ui"
     private const val KEY_LIQUID_GLASS_TEST_1428 = "liquid_glass_test_1428_done"
+    // v14.2.11 — per-effect isolation test toggles (same string values
+    // as PreferenceManager; StartupGuard deliberately avoids Koin).
+    private const val KEY_LG_TEST_BLUR = "liquid_glass_test_blur"
+    private const val KEY_LG_TEST_HIGHLIGHT = "liquid_glass_test_highlight"
+    private const val KEY_LG_TEST_LENS = "liquid_glass_test_lens"
 
     /** Only the first call in a process does the check; later calls are no-ops. */
     private val started = AtomicBoolean(false)
 
     /**
      * Live glass state, read straight from SharedPreferences (no cached
-     * helper, no Koin): "master=false 1428=true". Used in the phase
-     * log and in the Download marker file so the next marker proves
-     * whether glass was ON or OFF when the crash happened.
+     * helper, no Koin): "master=false 1428=true test[blur=false
+     * highlight=false lens=false]". Used in the phase log and in the
+     * Download marker file so the next marker proves whether glass was
+     * ON or OFF — and WHICH isolation-test effect was ON — when the
+     * crash happened.
      */
     fun readGlassState(context: Context): String {
         return try {
             val sp = context.applicationContext
                 .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             "master=${sp.getBoolean(KEY_LIQUID_GLASS, false)} " +
-                "1428=${sp.getBoolean(KEY_LIQUID_GLASS_TEST_1428, false)}"
+                "1428=${sp.getBoolean(KEY_LIQUID_GLASS_TEST_1428, false)} " +
+                "test[blur=${sp.getBoolean(KEY_LG_TEST_BLUR, false)} " +
+                "highlight=${sp.getBoolean(KEY_LG_TEST_HIGHLIGHT, false)} " +
+                "lens=${sp.getBoolean(KEY_LG_TEST_LENS, false)}]"
         } catch (_: Throwable) {
-            "master=? 1428=?"
+            "master=? 1428=? test[?]"
         }
     }
 
