@@ -36,6 +36,10 @@ class CrashInitProvider : ContentProvider() {
                 // Liquid Glass OFF for this launch. Must never break
                 // startup: StartupGuard swallows its own failures.
                 StartupGuard.markLaunchStarted(it)
+                // v14.2.9 — phase tracking: record the live glass state
+                // at the earliest possible moment, so the next marker
+                // proves whether glass was ON or OFF when a crash hit.
+                StartupGuard.recordPhase(it, "provider " + StartupGuard.readGlassState(it))
             }
             true
         } catch (_: Throwable) {

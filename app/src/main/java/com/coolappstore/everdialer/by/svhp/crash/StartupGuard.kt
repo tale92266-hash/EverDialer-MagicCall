@@ -41,6 +41,17 @@
  *   first 2.5s (low memory) the marker also stays, and the next launch
  *   forces glass OFF once. That is a safe direction (glass OFF, app
  *   opens) and the user can re-enable it.
+ *
+ * v14.2.9 — phase tracking (Sam's marker file, 2026-11-30): the
+ * v14.2.8 first launch crashed even though the 1428 migration had
+ * turned glass OFF in RivoApp.onCreate — but the old marker could
+ * NOT say whether glass was really OFF at crash time, nor how far
+ * startup got. Now every launch records phase milestones with
+ * timestamps (provider -> app-oncreate -> migration-done -> activity-
+ * oncreate -> setcontent-done -> first-frame-drawn), and the guard
+ * writes the live glass state + last phase into the Download marker
+ * file. The next marker will prove (a) glass ON/OFF at crash time
+ * and (b) whether the crash was before or after the first frame.
  */
 
 package com.coolappstore.everdialer.by.svhp.crash
@@ -63,11 +74,61 @@ object StartupGuard {
 
     private const val MARKER_DIR = "crash-guard"
     private const val MARKER_NAME = "startup-marker"
+    private const val PHASE_NAME = "startup-phase"
     private const val PREFS_NAME = "rivo_prefs"
     private const val KEY_LIQUID_GLASS = "liquid_glass_ui"
+    private const val KEY_LIQUID_GLASS_TEST_1428 = "liquid_glass_test_1428_done"
 
     /** Only the first call in a process does the check; later calls are no-ops. */
     private val started = AtomicBoolean(false)
+
+    /**
+     * Live glass state, read straight from SharedPreferences (no cached
+     * helper, no Koin): "master=false 1428=true". Used in the phase
+     * log and in the Download marker file so the next marker proves
+     * whether glass was ON or OFF when the crash happened.
+     */
+    fun readGlassState(context: Context): String {
+        return try {
+            val sp = context.applicationContext
+                .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            "master=${sp.getBoolean(KEY_LIQUID_GLASS, false)} " +
+                "1428=${sp.getBoolean(KEY_LIQUID_GLASS_TEST_1428, false)}"
+        } catch (_: Throwable) {
+            "master=? 1428=?"
+        }
+    }
+
+    /**
+     * v14.2.9 — appends one "time phase" line to the phase file
+     * (append + fsync). Call at every startup milestone so the next
+     * guard-fire marker can say exactly how far the previous launch
+     * got. Plain file I/O only; never throws.
+     */
+    fun recordPhase(context: Context, phase: String) {
+        try {
+            val file = File(File(context.applicationContext.filesDir, MARKER_DIR), PHASE_NAME)
+            file.parentFile?.mkdirs()
+            val now = SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS z", Locale.US).format(Date())
+            FileOutputStream(file, true).use { out ->
+                out.write("$now $phase\n".toByteArray(Charsets.UTF_8))
+                out.flush()
+                out.fd.sync()
+            }
+        } catch (_: Throwable) {
+        }
+    }
+
+    /** Whole phase file as text, or a placeholder when nothing was recorded. */
+    fun readPhase(context: Context): String {
+        return try {
+            val file = File(File(context.applicationContext.filesDir, MARKER_DIR), PHASE_NAME)
+            if (!file.exists()) return "(no phase recorded)"
+            file.readText(Charsets.UTF_8).trim().ifEmpty { "(no phase recorded)" }
+        } catch (_: Throwable) {
+            "(phase unreadable)"
+        }
+    }
 
     /**
      * Marks this launch as started. Returns true if the previous launch
@@ -86,10 +147,20 @@ object StartupGuard {
                 } catch (_: Throwable) {
                     "(previous marker unreadable)"
                 }
+                // v14.2.9 — capture the evidence BEFORE overwriting the
+                // marker: live glass state + how far the previous launch
+                // got (phase file). This is what makes the next marker
+                // decisive about glass ON/OFF at crash time.
+                val glassState = readGlassState(appContext)
+                val phaseInfo = readPhase(appContext)
                 // Force glass OFF so this launch can draw its first frame.
+                // commit() (not apply()): the write must be on disk
+                // before anything else runs — if this process also dies
+                // before an async apply() flushes, the next launch would
+                // read glass ON again.
                 try {
                     appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-                        .edit().putBoolean(KEY_LIQUID_GLASS, false).apply()
+                        .edit().putBoolean(KEY_LIQUID_GLASS, false).commit()
                 } catch (_: Throwable) {
                 }
                 // Leave evidence in Download so we know the guard fired.
@@ -97,7 +168,7 @@ object StartupGuard {
                     CrashReporter.writeTextFileToDownloads(
                         appContext,
                         NATIVE_CRASH_MARKER_FILE,
-                        buildMarkerText(previousInfo)
+                        buildMarkerText(previousInfo, glassState, phaseInfo)
                     )
                 } catch (_: Throwable) {
                 }
@@ -121,7 +192,11 @@ object StartupGuard {
     /** First frame survived (or normal exit): the launch was healthy. */
     fun markFirstFrameDone(context: Context) {
         try {
-            File(File(context.applicationContext.filesDir, MARKER_DIR), MARKER_NAME).delete()
+            val dir = File(context.applicationContext.filesDir, MARKER_DIR)
+            File(dir, MARKER_NAME).delete()
+            // v14.2.9 — phase log belongs to the same launch; a healthy
+            // launch must not leave stale phases for the next one.
+            File(dir, PHASE_NAME).delete()
         } catch (_: Throwable) {
         }
     }
@@ -133,7 +208,7 @@ object StartupGuard {
             "started=$isoLocal\n"
     }
 
-    private fun buildMarkerText(previousInfo: String): String {
+    private fun buildMarkerText(previousInfo: String, glassState: String, phaseInfo: String): String {
         val now = Date()
         val isoLocal = SimpleDateFormat("yyyy-MM-dd HH:mm:ss z", Locale.US).format(now)
         val isoUtc = SimpleDateFormat("yyyy-MM-dd HH:mm:ss 'UTC'", Locale.US).apply {
@@ -149,12 +224,16 @@ object StartupGuard {
             .appendLine()
             .appendLine("The previous launch ended before its first frame completed.")
             .appendLine("No Java crash log was written for it, so the crash is")
-            .appendLine("almost certainly NATIVE (RenderThread / Adreno GPU driver")
-            .appendLine("while drawing the first Liquid Glass frame).")
+            .appendLine("almost certainly NATIVE (RenderThread / GPU driver).")
             .appendLine("Liquid Glass has been forced OFF for this launch so the")
             .appendLine("app can open. You can turn it back ON from Settings >")
             .appendLine("Liquid Glass; if it crashes again, the next launch will")
             .appendLine("force it OFF again.")
+            .appendLine()
+            .appendLine("--- what the guard found on this launch ---")
+            .appendLine("glass at guard time: $glassState")
+            .appendLine("startup phases reached by the previous launch:")
+            .appendLine(phaseInfo)
             .appendLine()
             .appendLine("--- previous launch marker ---")
             .append(previousInfo)

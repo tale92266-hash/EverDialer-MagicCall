@@ -216,6 +216,13 @@ class MainActivity : FragmentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // v14.2.9 — phase tracking: record that MainActivity.onCreate
+        // started (the phase file is what the next guard-fire marker
+        // reads to prove how far the previous launch got).
+        try {
+            com.coolappstore.everdialer.by.svhp.crash.StartupGuard.recordPhase(this, "activity-oncreate")
+        } catch (_: Throwable) {
+        }
         // enableEdgeToEdge() triggers Adreno GPU driver SIGSEGV on first RenderThread draw.
         // Edge-to-edge is set via theme XML instead (windowDrawsSystemBarBackgrounds etc).
         WindowCompat.setDecorFitsSystemWindows(window, false)
@@ -624,6 +631,15 @@ class MainActivity : FragmentActivity() {
                         val railPaddingEnd   = 0.dp
 
                         val liquidGlassBackdropLandscape = rememberLayerBackdrop()
+                        // v14.2.9 — same as the portrait branch: only
+                        // record the content into the glass engine's
+                        // offscreen layer when glass or blur is actually
+                        // enabled, so the first frame does zero
+                        // glass-engine GPU work with both OFF.
+                        val needGlassLayerLandscape = remember(settingsVer) {
+                            prefs2.getBoolean(PreferenceManager.KEY_LIQUID_GLASS, false) ||
+                                prefs2.getBoolean(PreferenceManager.KEY_BLUR_EFFECTS, false)
+                        }
                         CompositionLocalProvider(LocalLiquidGlassBackdrop provides liquidGlassBackdropLandscape) {
                         Row(modifier = Modifier.fillMaxSize()) {
                             Surface(
@@ -838,7 +854,7 @@ class MainActivity : FragmentActivity() {
                                 modifier = Modifier
                                     .weight(1f)
                                     .fillMaxHeight()
-                                    .layerBackdrop(liquidGlassBackdropLandscape)
+                                    .then(if (needGlassLayerLandscape) Modifier.layerBackdrop(liquidGlassBackdropLandscape) else Modifier)
                             ) {
                                 DestinationsNavHost(navGraph = NavGraphs.root, navController = navController, start = startDestination, defaultTransitions = TabTransitionStyle)
                             }
@@ -846,6 +862,26 @@ class MainActivity : FragmentActivity() {
                         } // end CompositionLocalProvider landscape
                     } else {
                         val liquidGlassBackdrop = rememberLayerBackdrop()
+                        // v14.2.9 — the whole main content used to be
+                        // recorded into the glass engine's offscreen layer
+                        // UNCONDITIONALLY (`.layerBackdrop(...)` on this
+                        // Box), even with glass master OFF — the only
+                        // glass-engine GPU work left on the first frame.
+                        // Sam's v14.2.8 first launch crashed with glass
+                        // OFF, and MainActivity itself documents an
+                        // Adreno SIGSEGV on the first RenderThread draw,
+                        // so this recording is the prime remaining
+                        // suspect. Now it is attached only when glass or
+                        // blur is actually enabled (live pref read; the
+                        // backdrop object itself is still created and
+                        // provided, so turning glass ON from Settings
+                        // re-attaches it on recompose and every consumer
+                        // keeps working — they all null-check the
+                        // backdrop and gate on the master themselves).
+                        val needGlassLayer = remember(settingsVer) {
+                            prefs.getBoolean(PreferenceManager.KEY_LIQUID_GLASS, false) ||
+                                prefs.getBoolean(PreferenceManager.KEY_BLUR_EFFECTS, false)
+                        }
                         CompositionLocalProvider(LocalLiquidGlassBackdrop provides liquidGlassBackdrop) {
                             Scaffold(
                                 bottomBar = { BottomBar(navController) },
@@ -856,7 +892,7 @@ class MainActivity : FragmentActivity() {
                                     modifier = Modifier
                                         .fillMaxSize()
                                         .padding(scaffoldPadding)
-                                        .layerBackdrop(liquidGlassBackdrop)
+                                        .then(if (needGlassLayer) Modifier.layerBackdrop(liquidGlassBackdrop) else Modifier)
                                         .then(
                                             if (hasOngoingCall)
                                                 Modifier.consumeWindowInsets(WindowInsets.statusBars)
@@ -943,6 +979,26 @@ class MainActivity : FragmentActivity() {
                 }
                 }
             }
+        }
+        // v14.2.9 — phase tracking: setContent is done, and the first
+        // real frame completing is recorded via Choreographer. If the
+        // next marker shows "setcontent-done" but no "first-frame-drawn",
+        // the crash was IN the first draw; if it shows "first-frame-drawn",
+        // the crash was AFTER the first frame (within the 2.5s window).
+        try {
+            com.coolappstore.everdialer.by.svhp.crash.StartupGuard.recordPhase(this, "setcontent-done")
+        } catch (_: Throwable) {
+        }
+        try {
+            android.view.Choreographer.getInstance().postFrameCallback {
+                try {
+                    com.coolappstore.everdialer.by.svhp.crash.StartupGuard.recordPhase(
+                        this, "first-frame-drawn"
+                    )
+                } catch (_: Throwable) {
+                }
+            }
+        } catch (_: Throwable) {
         }
         // v14.2.8 — crash-loop guard (Sam: v14.2.7 crash, no log = native
         // crash): the startup marker was set in CrashInitProvider. Clear

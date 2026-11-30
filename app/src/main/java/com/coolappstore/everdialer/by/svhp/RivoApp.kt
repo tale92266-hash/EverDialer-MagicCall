@@ -16,6 +16,7 @@
 package com.coolappstore.everdialer.by.svhp
 
 import android.app.Application
+import android.content.Context
 import com.coolappstore.everdialer.by.svhp.controller.util.PreferenceManager
 import com.coolappstore.everdialer.by.svhp.feature.AppFeatures
 import com.coolappstore.everdialer.by.svhp.view.screen.settings.applyIcon
@@ -26,6 +27,37 @@ import org.koin.core.context.startKoin
 class RivoApp : Application() {
     override fun onCreate() {
         super.onCreate()
+        // v14.2.9 — phase tracking: record that Application.onCreate
+        // started (the phase file is what the next guard-fire marker
+        // reads to prove how far the previous launch got).
+        try {
+            com.coolappstore.everdialer.by.svhp.crash.StartupGuard.recordPhase(this, "app-oncreate")
+        } catch (_: Throwable) {
+        }
+        // v14.2.9 — 1428 migration moved to the TOP of onCreate (it was
+        // after AppFeatures.init/startKoin/restoreSavedAppIcon in
+        // v14.2.8). Sam's v14.2.8 first launch crashed even though this
+        // migration turns glass OFF — code review proved the old order
+        // still ran before any Activity, but moving it first removes
+        // the whole class of "something read glass state before the
+        // migration" doubts: from here on, every reader sees OFF.
+        // commit() (not apply()): the write must be on disk before
+        // anything else runs — a native crash before an async apply()
+        // flushes would leave glass ON in the stored prefs.
+        try {
+            val sp = getSharedPreferences("rivo_prefs", Context.MODE_PRIVATE)
+            if (!sp.getBoolean(PreferenceManager.KEY_LIQUID_GLASS_TEST_1428, false)) {
+                sp.edit()
+                    .putBoolean(PreferenceManager.KEY_LIQUID_GLASS, false)
+                    .putBoolean(PreferenceManager.KEY_LIQUID_GLASS_TEST_1428, true)
+                    .commit()
+            }
+            com.coolappstore.everdialer.by.svhp.crash.StartupGuard.recordPhase(
+                this,
+                "migration-done " + com.coolappstore.everdialer.by.svhp.crash.StartupGuard.readGlassState(this)
+            )
+        } catch (_: Throwable) {
+        }
         // v14.2.8 — crash-loop guard backup (CrashInitProvider already
         // ran it; this call is a no-op in that case, and covers the
         // provider ever failing to run).
@@ -39,23 +71,6 @@ class RivoApp : Application() {
             modules(appModule)
         }
         restoreSavedAppIcon()
-        // v14.2.8 Liquid Glass DEFAULT OFF (Sam: v14.2.7 crash, NO log
-        // file = native crash). The v14.2.5 migration turned the master
-        // glass switch ON and the native RenderThread crash started.
-        // This one-time step resets the master to OFF: fresh installs
-        // stay OFF, and existing installs that got ON from the 1425
-        // migration (Sam's phone) are reset too, so the app can open
-        // again. Glass can be turned back ON from Settings > Liquid
-        // Glass; if it crashes again, StartupGuard forces it OFF on
-        // the next launch instead of crash-looping.
-        try {
-            val prefs = PreferenceManager(this)
-            if (!prefs.getBoolean(PreferenceManager.KEY_LIQUID_GLASS_TEST_1428, false)) {
-                prefs.setBoolean(PreferenceManager.KEY_LIQUID_GLASS, false)
-                prefs.setBoolean(PreferenceManager.KEY_LIQUID_GLASS_TEST_1428, true)
-            }
-        } catch (_: Throwable) {
-        }
         try {
             val appLang = PreferenceManager(this).getAppLanguage()
             com.coolappstore.everdialer.by.svhp.controller.util.AppLanguageManager.applyLocale(this, appLang, recreateActivity = false)
