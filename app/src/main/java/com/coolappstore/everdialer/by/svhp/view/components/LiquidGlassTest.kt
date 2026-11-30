@@ -171,6 +171,18 @@ fun liquidGlassEffectBlock(
  * colorScheme-derived colour, never a hardcoded one). Callers that
  * already paint their own frost (Surface/TextField container colour)
  * pass null here.
+ *
+ * v14.2.14 — surfaces gate (Sam's verdict, 2026-11-30 ~18:02 IST):
+ * Step 0 FAILED on v14.2.13 — master ON + all three test effects
+ * OFF still crashed natively on Back, even with the v14.2.13 layer
+ * gate. So the layer was NOT the (only) culprit: the surfaces' own
+ * drawBackdrop calls still run the glass engine (colour matrix
+ * only, no shader) and that alone crashes this device's
+ * RenderThread. When NO effect is actually enabled, drawBackdrop
+ * is therefore NOT called at all — plain render, zero glass draw
+ * path. An effect ON still draws with that effect, so the
+ * per-effect Steps 1–3 stay meaningful: whichever effect's shader
+ * crashes will show up on its own step.
  */
 fun Modifier.liquidGlassSurface(
     backdrop: Backdrop?,
@@ -184,6 +196,7 @@ fun Modifier.liquidGlassSurface(
     test: LgTestEffects
 ): Modifier {
     if (!enabled || backdrop == null) return this
+    if (!test.blur && !test.highlight && !test.lens) return this
     return this.drawBackdrop(
         backdrop = backdrop,
         shape = shape,

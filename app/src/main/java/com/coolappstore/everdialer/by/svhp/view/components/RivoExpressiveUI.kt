@@ -1609,7 +1609,9 @@ fun RivoDropdownMenu(
                     ) {
                         val menuShape = RoundedCornerShape(35.dp)
                         val globalBackdrop = LocalLiquidGlassBackdrop.current
-                        val useLgDropdown = liquidGlass && lgDropdownMenu && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && globalBackdrop != null
+                        // v14.2.14 — surfaces gate (Sam's Step 0 verdict): no
+                        // drawBackdrop at all when no test effect is enabled.
+                        val useLgDropdown = liquidGlass && lgDropdownMenu && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && globalBackdrop != null && (lgTest.blur || lgTest.highlight || lgTest.lens)
                         val useBlurDropdown = blurEffects && blurDropdownMenu && !useLgDropdown
 
                         Box(

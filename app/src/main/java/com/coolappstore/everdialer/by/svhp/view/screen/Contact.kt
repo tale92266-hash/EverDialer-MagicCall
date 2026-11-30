@@ -211,7 +211,9 @@ fun ContactScreen(navController: NavController, navigator: DestinationsNavigator
             val fabBg = if (usePrimary) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.primaryContainer
             val fabFg = if (isSaturatedActive && isDark) Color.Black else if (usePrimary) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onPrimaryContainer
             val fabShape = RoundedCornerShape(17.dp)
-            val useLiquidGlass = liquidGlass && lgContactsFab && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+            // v14.2.14 — surfaces gate (Sam's Step 0 verdict): no
+            // drawBackdrop at all when no test effect is enabled.
+            val useLiquidGlass = liquidGlass && lgContactsFab && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && (lgTest.blur || lgTest.highlight || lgTest.lens)
             val useBlur = blurEffects && blurContactsFab && !useLiquidGlass && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
             val baseModifier = Modifier
                 .scale(fabScale)

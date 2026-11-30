@@ -172,7 +172,11 @@ fun BottomBar(navController: NavController) {
     val blurBottomNavConfig = remember(settingsState) { prefs.getBlurConfig(PreferenceManager.KEY_BLUR_BOTTOM_NAV) }
     val slideToOpen      = remember(settingsState) { prefs.getBoolean(PreferenceManager.KEY_SLIDE_TO_OPEN, true) }
     val globalBackdrop   = LocalLiquidGlassBackdrop.current
-    val useLgBottomNav   = liquidGlass && lgBottomNav && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && globalBackdrop != null
+    // v14.2.14 — surfaces gate (Sam's Step 0 verdict, 2026-11-30):
+    // master ON + all three test effects OFF still crashed on
+    // v14.2.13, so the glass branch must not run drawBackdrop at
+    // all when no effect is actually enabled (plain render).
+    val useLgBottomNav   = liquidGlass && lgBottomNav && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && globalBackdrop != null && (lgTest.blur || lgTest.highlight || lgTest.lens)
     val useBlurBottomNav = blurEffects && blurBottomNav && !useLgBottomNav && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && globalBackdrop != null
     val showFavoritesTab  = remember(settingsState) { prefs.getBoolean(PreferenceManager.KEY_TAB_SHOW_FAVORITES,  true) }
     val showCallsTab      = remember(settingsState) { prefs.getBoolean(PreferenceManager.KEY_TAB_SHOW_CALLS,      true) }

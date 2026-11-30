@@ -522,7 +522,12 @@ private fun EffectElementPreview(
         }
     }
 
-    val effectModifier = if (isAndroidS) {
+    // v14.2.14 — surfaces gate (Sam's Step 0 verdict): the preview
+    // surface must not call drawBackdrop at all when no test effect
+    // is enabled — the v14.2.13 assumption that sampling an
+    // unattached backdrop "safely no-ops" was disproven by the Step 0
+    // crash on v14.2.13.
+    val effectModifier = if (isAndroidS && (lgTest.blur || lgTest.highlight || lgTest.lens)) {
         Modifier.drawBackdrop(
             backdrop = previewBackdrop,
             shape = { previewShape },
@@ -554,9 +559,10 @@ private fun EffectElementPreview(
     ) {
         // Background sample layer with rich text and shapes to show off distortion & blur
         // v14.2.13 — Marker #8: the layer only attaches when at least
-        // one test effect is actually enabled; with all three OFF the
-        // preview's drawBackdrop samples an unattached backdrop, which
-        // LayerBackdrop.drawBackdrop safely no-ops on.
+        // one test effect is actually enabled.
+        // v14.2.14 — Step 0 FAIL on v14.2.13 proved the surface's own
+        // drawBackdrop also crashes with all effects OFF, so the
+        // preview surface is gated the same way (effectModifier above).
         Box(
             modifier = Modifier
                 .fillMaxSize()

@@ -3114,7 +3114,9 @@ fun DialerActionExpressive(
     val targetContentColor = if (isVisuallyPressed) (if (customColor != null) Color.White else pressedContentColor) else restingContentColor
     val animatedContentColor by animateColorAsState(targetContentColor, spring(stiffness = Spring.StiffnessMedium), "ActionBtnContentColor")
 
-    val useLiquidGlass = liquidGlassEnabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && liquidGlassBackdrop != null
+    // v14.2.14 — surfaces gate (Sam's Step 0 verdict): no drawBackdrop
+    // at all when no test effect is enabled.
+    val useLiquidGlass = liquidGlassEnabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && liquidGlassBackdrop != null && (lgTest.blur || lgTest.highlight || lgTest.lens)
     val isExpressive = com.coolappstore.everdialer.by.svhp.view.theme.isMaterialExpressive()
     val buttonStyle = remember(settingsState) {
         prefs.getDialpadButtonStyle()
@@ -3429,7 +3431,9 @@ fun DialPadKey(
         }
     }
 
-    val useLiquidGlass = liquidGlassEnabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && liquidGlassBackdrop != null
+    // v14.2.14 — surfaces gate (Sam's Step 0 verdict): no drawBackdrop
+    // at all when no test effect is enabled.
+    val useLiquidGlass = liquidGlassEnabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && liquidGlassBackdrop != null && (lgTest.blur || lgTest.highlight || lgTest.lens)
     val useBackdropBlur = blurEnabled && !useLiquidGlass && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && liquidGlassBackdrop != null
     val btnBorder: androidx.compose.foundation.BorderStroke? = null
 
