@@ -32,6 +32,20 @@ class RivoApp : Application() {
             modules(appModule)
         }
         restoreSavedAppIcon()
+        // v14.2.5 Liquid Glass TEST (Sam's order, spec approved
+        // 2026-11-30): turn the master glass switch on ONCE so the test
+        // version shows glass out of the box — on a fresh install AND on
+        // an existing install (where the pref may already be stored
+        // false, so changing the read-default would not help). The
+        // Settings > Liquid Glass toggle can still turn it off after.
+        try {
+            val prefs = PreferenceManager(this)
+            if (!prefs.getBoolean(PreferenceManager.KEY_LIQUID_GLASS_TEST_1425, false)) {
+                prefs.setBoolean(PreferenceManager.KEY_LIQUID_GLASS, true)
+                prefs.setBoolean(PreferenceManager.KEY_LIQUID_GLASS_TEST_1425, true)
+            }
+        } catch (_: Throwable) {
+        }
         try {
             val appLang = PreferenceManager(this).getAppLanguage()
             com.coolappstore.everdialer.by.svhp.controller.util.AppLanguageManager.applyLocale(this, appLang, recreateActivity = false)

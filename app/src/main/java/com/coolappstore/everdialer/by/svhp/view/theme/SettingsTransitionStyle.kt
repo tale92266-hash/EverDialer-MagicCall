@@ -364,10 +364,14 @@ fun isExpandingRoute(entry: NavBackStackEntry?): Boolean {
 object SettingsTransitionStyle : NavHostAnimatedDestinationStyle() {
 
     override val enterTransition: AnimatedContentTransitionScope<NavBackStackEntry>.() -> EnterTransition = enterTransition@ {
-        // v14.2.2: contact profile (ContactDetails) opens with NO animation —
-        // plain/default transition, Sam's order. Profile route only; SMS chat
-        // keeps its own animation.
-        if (isContactDetailsRoute(targetState.destination.route)) return@enterTransition EnterTransition.None
+        // v14.2.5 (Sam's order): contact profile (ContactDetails) gets the
+        // NEW animation — right slide-in (300ms, FastOutSlowIn) + fade.
+        // v14.2.2 had set this to EnterTransition.None (Sam disliked the
+        // zoom); the zoom for other routes is untouched. Profile route
+        // only; SMS chat keeps its own animation.
+        if (isContactDetailsRoute(targetState.destination.route)) return@enterTransition slideInHorizontally(
+            tween(300, easing = FastOutSlowInEasing)
+        ) { it } + fadeIn(tween(300, easing = FastOutSlowInEasing))
         val isContact = isContactOrChatRoute(targetState.destination.route)
         val isExpanding = isExpandingRoute(targetState)
         val duration = animDuration(when {
@@ -419,10 +423,11 @@ object SettingsTransitionStyle : NavHostAnimatedDestinationStyle() {
     }
 
     override val exitTransition: AnimatedContentTransitionScope<NavBackStackEntry>.() -> ExitTransition = exitTransition@ {
-        // v14.2.2: contact profile (ContactDetails) opens with NO animation —
-        // plain/default transition, Sam's order. Profile route only; SMS chat
-        // keeps its own animation.
-        if (isContactDetailsRoute(initialState.destination.route)) return@exitTransition ExitTransition.None
+        // v14.2.5: profile leaving — current screen slides out left +
+        // fade, matching the enter slide-in from the right.
+        if (isContactDetailsRoute(initialState.destination.route)) return@exitTransition slideOutHorizontally(
+            tween(300, easing = FastOutSlowInEasing)
+        ) { -it } + fadeOut(tween(300, easing = FastOutSlowInEasing))
         val isContact = isContactOrChatRoute(initialState.destination.route)
         val duration = animDuration(when {
             isContact -> CONTACT_DETAILS_ANIM_DURATION_EXIT
@@ -458,10 +463,11 @@ object SettingsTransitionStyle : NavHostAnimatedDestinationStyle() {
     }
 
     override val popEnterTransition: AnimatedContentTransitionScope<NavBackStackEntry>.() -> EnterTransition = popEnterTransition@ {
-        // v14.2.2: contact profile (ContactDetails) opens with NO animation —
-        // plain/default transition, Sam's order. Profile route only; SMS chat
-        // keeps its own animation.
-        if (isContactDetailsRoute(targetState.destination.route)) return@popEnterTransition EnterTransition.None
+        // v14.2.5: popping BACK to the profile — slide in from the left
+        // (reverse of the forward enter) + fade.
+        if (isContactDetailsRoute(targetState.destination.route)) return@popEnterTransition slideInHorizontally(
+            tween(300, easing = FastOutSlowInEasing)
+        ) { -it } + fadeIn(tween(300, easing = FastOutSlowInEasing))
         val isContact = isContactOrChatRoute(targetState.destination.route)
         val duration = animDuration(when {
             isContact -> CONTACT_DETAILS_ANIM_DURATION_ENTER
@@ -506,10 +512,10 @@ object SettingsTransitionStyle : NavHostAnimatedDestinationStyle() {
     }
 
     override val popExitTransition: AnimatedContentTransitionScope<NavBackStackEntry>.() -> ExitTransition = popExitTransition@ {
-        // v14.2.2: contact profile (ContactDetails) opens with NO animation —
-        // plain/default transition, Sam's order. Profile route only; SMS chat
-        // keeps its own animation.
-        if (isContactDetailsRoute(initialState.destination.route)) return@popExitTransition ExitTransition.None
+        // v14.2.5: profile popping out — slides out to the right + fade.
+        if (isContactDetailsRoute(initialState.destination.route)) return@popExitTransition slideOutHorizontally(
+            tween(300, easing = FastOutSlowInEasing)
+        ) { it } + fadeOut(tween(300, easing = FastOutSlowInEasing))
         val isContact = isContactOrChatRoute(initialState.destination.route)
         val isExpanding = isExpandingRoute(initialState)
         val duration = animDuration(when {

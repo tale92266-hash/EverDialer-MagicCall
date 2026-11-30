@@ -99,6 +99,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.lifecycleScope
 import com.coolappstore.everdialer.by.svhp.controller.util.DialpadTonePlayer
 import com.coolappstore.everdialer.by.svhp.controller.util.DialpadToneStyle
+import com.coolappstore.everdialer.by.svhp.controller.util.LiquidGlassElementConfig
 import com.coolappstore.everdialer.by.svhp.controller.util.MagicCallAmbient
 import com.coolappstore.everdialer.by.svhp.controller.util.MagicCallAmbientPreset
 import com.coolappstore.everdialer.by.svhp.controller.util.MagicCallLogWriter
@@ -108,7 +109,11 @@ import com.coolappstore.everdialer.by.svhp.controller.util.MagicCallService
 import com.coolappstore.everdialer.by.svhp.controller.util.MagicCallSession
 import com.coolappstore.everdialer.by.svhp.controller.util.MagicCallTarget
 import com.coolappstore.everdialer.by.svhp.controller.util.PreferenceManager
+import com.coolappstore.everdialer.by.svhp.liquidglass.Backdrop
+import com.coolappstore.everdialer.by.svhp.liquidglass.backdrops.layerBackdrop
+import com.coolappstore.everdialer.by.svhp.liquidglass.backdrops.rememberLayerBackdrop
 import com.coolappstore.everdialer.by.svhp.view.components.RivoAvatar
+import com.coolappstore.everdialer.by.svhp.view.components.liquidGlassSurface
 import com.coolappstore.everdialer.by.svhp.view.theme.Rivo4Theme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -448,8 +453,16 @@ private fun MagicCallControlButton(
     icon: ImageVector,
     label: String,
     active: Boolean,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    // v14.2.5 Liquid Glass TEST: inactive circles refract the screen
+    // behind them; the active (on) state keeps its solid primary
+    // highlight so it still reads clearly, and the red End button
+    // (not this composable) stays solid red with no glass at all.
+    backdrop: Backdrop? = null,
+    glassEnabled: Boolean = false,
+    glassConfig: LiquidGlassElementConfig? = null
 ) {
+    val useGlass = glassEnabled && !active && backdrop != null && glassConfig != null
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier.clickable(onClick = onClick)
@@ -458,9 +471,21 @@ private fun MagicCallControlButton(
             modifier = Modifier
                 .size(60.dp)
                 .clip(CircleShape)
-                .background(
-                    if (active) MaterialTheme.colorScheme.primaryContainer
-                    else MaterialTheme.colorScheme.surfaceContainerHigh
+                .then(
+                    if (useGlass) {
+                        Modifier.liquidGlassSurface(
+                            backdrop = backdrop,
+                            shape = { CircleShape },
+                            config = glassConfig!!,
+                            enabled = true,
+                            surfaceColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.35f)
+                        )
+                    } else {
+                        Modifier.background(
+                            if (active) MaterialTheme.colorScheme.primaryContainer
+                            else MaterialTheme.colorScheme.surfaceContainerHigh
+                        )
+                    }
                 ),
             contentAlignment = Alignment.Center
         ) {
@@ -497,6 +522,18 @@ private fun MagicCallScreenContent(
     }
     var keypadVisible by remember { mutableStateOf(false) }
     val prefs = remember { PreferenceManager(context) }
+    // v14.2.5 Liquid Glass TEST: this Activity has its own composition
+    // (MainActivity's global backdrop is NOT available here), so it owns
+    // a local layer backdrop over the whole screen. The six control
+    // circles refract it; the red End button stays solid red.
+    val settingsVer by prefs.settingsChanged.collectAsState()
+    val callBackdrop = rememberLayerBackdrop()
+    val buttonsGlassOn = remember(settingsVer) {
+        prefs.getBoolean(PreferenceManager.KEY_LIQUID_GLASS, false)
+    } && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    val buttonsGlassConfig = remember(settingsVer) {
+        prefs.getLiquidGlassConfig(PreferenceManager.KEY_LG_MAGIC_BUTTONS)
+    }
     val ambientLabel = remember {
         MagicCallAmbientPreset.label(
             prefs.getString(PreferenceManager.KEY_MAGIC_CALL_AMBIENT, MagicCallAmbientPreset.TRAFFIC)
@@ -560,6 +597,10 @@ private fun MagicCallScreenContent(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.surface)
+            // v14.2.5: record the screen into the local backdrop so the
+            // control circles (and the keypad overlay) can refract it.
+            // Notch/insets code above is untouched.
+            .layerBackdrop(callBackdrop)
     ) {
     Column(
         modifier = Modifier
@@ -634,19 +675,28 @@ private fun MagicCallScreenContent(
                 icon = if (current.muted) Icons.Default.MicOff else Icons.Default.Mic,
                 label = "Mute",
                 active = current.muted,
-                onClick = { MagicCallSession.toggleMute() }
+                onClick = { MagicCallSession.toggleMute() },
+                backdrop = callBackdrop,
+                glassEnabled = buttonsGlassOn,
+                glassConfig = buttonsGlassConfig
             )
             MagicCallControlButton(
                 icon = Icons.Default.VolumeUp,
                 label = "Speaker",
                 active = current.speaker,
-                onClick = { MagicCallSession.toggleSpeaker() }
+                onClick = { MagicCallSession.toggleSpeaker() },
+                backdrop = callBackdrop,
+                glassEnabled = buttonsGlassOn,
+                glassConfig = buttonsGlassConfig
             )
             MagicCallControlButton(
                 icon = Icons.Default.Dialpad,
                 label = "Keypad",
                 active = keypadVisible,
-                onClick = { keypadVisible = !keypadVisible }
+                onClick = { keypadVisible = !keypadVisible },
+                backdrop = callBackdrop,
+                glassEnabled = buttonsGlassOn,
+                glassConfig = buttonsGlassConfig
             )
         }
         Spacer(modifier = Modifier.height(16.dp))
@@ -658,19 +708,28 @@ private fun MagicCallScreenContent(
                 icon = Icons.Default.PersonAdd,
                 label = "Add call",
                 active = false,
-                onClick = { onUnavailable("Add call") }
+                onClick = { onUnavailable("Add call") },
+                backdrop = callBackdrop,
+                glassEnabled = buttonsGlassOn,
+                glassConfig = buttonsGlassConfig
             )
             MagicCallControlButton(
                 icon = Icons.Default.Pause,
                 label = "Hold",
                 active = false,
-                onClick = { onUnavailable("Hold") }
+                onClick = { onUnavailable("Hold") },
+                backdrop = callBackdrop,
+                glassEnabled = buttonsGlassOn,
+                glassConfig = buttonsGlassConfig
             )
             MagicCallControlButton(
                 icon = Icons.Default.FiberManualRecord,
                 label = "Record",
                 active = false,
-                onClick = { onUnavailable("Record") }
+                onClick = { onUnavailable("Record") },
+                backdrop = callBackdrop,
+                glassEnabled = buttonsGlassOn,
+                glassConfig = buttonsGlassConfig
             )
         }
         Spacer(modifier = Modifier.height(28.dp))
@@ -715,10 +774,20 @@ private fun MagicCallScreenContent(
             ) {
                 Surface(
                     shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-                    color = MaterialTheme.colorScheme.surface,
+                    // v14.2.5: glass keypad sheet over the same local
+                    // backdrop; transparent container so the refraction
+                    // shows, frost painted by liquidGlassSurface.
+                    color = if (buttonsGlassOn) Color.Transparent else MaterialTheme.colorScheme.surface,
                     modifier = Modifier
                         .fillMaxWidth()
                         .navigationBarsPadding()
+                        .liquidGlassSurface(
+                            backdrop = callBackdrop,
+                            shape = { RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp) },
+                            config = buttonsGlassConfig,
+                            enabled = buttonsGlassOn,
+                            surfaceColor = if (buttonsGlassOn) MaterialTheme.colorScheme.surface.copy(alpha = 0.5f) else null
+                        )
                 ) {
                     Column(modifier = Modifier.fillMaxWidth()) {
                         Box(

@@ -138,7 +138,7 @@ fun TabSectionsDialog(
         defaultTab        = "calls"; prefs.setString(PreferenceManager.KEY_DEFAULT_TAB,          "calls")
     }
 
-    AlertDialog(
+    GlassAlertDialog(
         onDismissRequest = onDismissRequest,
         icon = { Icon(Icons.Default.ViewWeek, null, tint = MaterialTheme.colorScheme.primary) },
         title = { Text("Tab Sections") },
@@ -577,7 +577,7 @@ fun DefaultTabSectionDialog(
         }
     }
 
-    AlertDialog(
+    GlassAlertDialog(
         onDismissRequest = onDismissRequest,
         icon = { Icon(Icons.Default.Tab, null, tint = MaterialTheme.colorScheme.primary) },
         title = { Text("Default Tab Section") },

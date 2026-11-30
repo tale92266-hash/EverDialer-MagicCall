@@ -44,7 +44,7 @@ fun MultiCallContactSelectionDialog(
     val title = if (isMergedCall) "Call merge of 2 people" else "2 people in call"
     val icon = if (isMergedCall) Icons.Default.CallMerge else Icons.Default.Group
 
-    AlertDialog(
+    GlassAlertDialog(
         onDismissRequest = onDismiss,
         shape = RoundedCornerShape(28.dp),
         icon = {

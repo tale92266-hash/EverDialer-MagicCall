@@ -1,5 +1,6 @@
 package com.coolappstore.everdialer.by.svhp.view.components
 
+import android.os.Build
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -36,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
 import com.coolappstore.everdialer.by.svhp.controller.util.PreferenceManager
 import com.coolappstore.everdialer.by.svhp.controller.util.tr
+import com.coolappstore.everdialer.by.svhp.liquidglass.LocalLiquidGlassBackdrop
 import org.koin.compose.koinInject
 
 /**
@@ -93,6 +95,18 @@ fun AppSearchBar(
         MaterialTheme.colorScheme.onSurfaceVariant
     }
 
+    // v14.2.5 Liquid Glass TEST: the bar refracts the list behind it
+    // through the global MainActivity backdrop (same mechanism as the
+    // BottomBar pill). Container turns into a 35%-alpha frost so the
+    // glass shows through; the X / mic slots are untouched.
+    val searchBackdrop = LocalLiquidGlassBackdrop.current
+    val useSearchGlass = remember(settingsVer) {
+        prefs.getBoolean(PreferenceManager.KEY_LIQUID_GLASS, false)
+    } && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && searchBackdrop != null
+    val searchGlassConfig = remember(settingsVer) {
+        prefs.getLiquidGlassConfig(PreferenceManager.KEY_LG_SEARCH_BAR)
+    }
+
     val defaultSource = remember { MutableInteractionSource() }
     val activeSource = interactionSource ?: defaultSource
     val searchPressed by activeSource.collectIsPressedAsState()
@@ -108,12 +122,18 @@ fun AppSearchBar(
         modifier = modifier
             .height(52.dp)
             .scale(pressScale)
+            .liquidGlassSurface(
+                backdrop = searchBackdrop,
+                shape = { CircleShape },
+                config = searchGlassConfig,
+                enabled = useSearchGlass
+            )
             .then(
                 if (onGloballyPositioned != null) Modifier.onGloballyPositioned(onGloballyPositioned)
                 else Modifier
             ),
         shape = CircleShape,
-        color = searchBarBg,
+        color = if (useSearchGlass) searchBarBg.copy(alpha = 0.35f) else searchBarBg,
         shadowElevation = 0.dp,
         interactionSource = activeSource
     ) {

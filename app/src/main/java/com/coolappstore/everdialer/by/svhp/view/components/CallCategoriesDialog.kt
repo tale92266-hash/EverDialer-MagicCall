@@ -62,7 +62,7 @@ fun CallCategoriesDialog(
         hiddenCategories = prefs.getHiddenCallCategories()
     }
 
-    AlertDialog(
+    GlassAlertDialog(
         onDismissRequest = onDismissRequest,
         icon = {
             Icon(Icons.Default.Category, null, tint = MaterialTheme.colorScheme.primary)

@@ -135,6 +135,7 @@ import com.coolappstore.everdialer.by.svhp.view.components.SimCardNotchShape
 import com.coolappstore.everdialer.by.svhp.view.components.SimPickerDialog
 import com.coolappstore.everdialer.by.svhp.controller.util.getPhoneAccountForSimSlot
 import com.coolappstore.everdialer.by.svhp.view.components.TopBar
+import com.coolappstore.everdialer.by.svhp.view.components.liquidGlassSurface
 import com.coolappstore.everdialer.by.svhp.view.components.RivoDropdownMenu
 import com.coolappstore.everdialer.by.svhp.view.components.RivoDropdownMenuItem
 import com.coolappstore.everdialer.by.svhp.view.components.getSearchFilterState
@@ -846,6 +847,19 @@ fun DialPadContent(
     } else {
         MaterialTheme.colorScheme.onSurfaceVariant
     }
+    // v14.2.5 Liquid Glass TEST: the search field refracts the content
+    // behind it through the global MainActivity backdrop (same mechanism
+    // as the BottomBar pill). The container turns into a 35%-alpha frost
+    // so the glass shows through; the single X inside the field is
+    // untouched (v14.2.3). Applies to both portrait and landscape fields.
+    val dialpadSearchBackdrop = LocalLiquidGlassBackdrop.current
+    val dialpadSearchGlass = remember(settingsVerForFilter) {
+        prefs.getBoolean(PreferenceManager.KEY_LIQUID_GLASS, false)
+    } && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && dialpadSearchBackdrop != null
+    val dialpadSearchGlassConfig = remember(settingsVerForFilter) {
+        prefs.getLiquidGlassConfig(PreferenceManager.KEY_LG_SEARCH_BAR)
+    }
+    val dialpadSearchBarGlassBg = dialpadSearchBarBg.copy(alpha = 0.35f)
     val callLogVM: CallLogViewModel = koinActivityViewModel()
     val callLogsForSearch by callLogVM.allCallLogs.collectAsState()
 
@@ -1489,6 +1503,13 @@ fun DialPadContent(
                         modifier = Modifier
                             .weight(1f)
                             .height(52.dp)
+                            // v14.2.5: glass search field (see gate vars above).
+                            .liquidGlassSurface(
+                                backdrop = dialpadSearchBackdrop,
+                                shape = { CircleShape },
+                                config = dialpadSearchGlassConfig,
+                                enabled = dialpadSearchGlass
+                            )
                             // Once the hosting sheet starts closing, permanently refuse focus —
                             // stronger than reactively clearing/hiding after the fact, since it
                             // guarantees the keyboard can't be re-triggered by window refocus or
@@ -1516,8 +1537,8 @@ fun DialPadContent(
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedTextColor = dialpadSearchBarFg,
                             unfocusedTextColor = dialpadSearchBarFg,
-                            focusedContainerColor = dialpadSearchBarBg,
-                            unfocusedContainerColor = dialpadSearchBarBg,
+                            focusedContainerColor = if (dialpadSearchGlass) dialpadSearchBarGlassBg else dialpadSearchBarBg,
+                            unfocusedContainerColor = if (dialpadSearchGlass) dialpadSearchBarGlassBg else dialpadSearchBarBg,
                             focusedBorderColor = Color.Transparent,
                             unfocusedBorderColor = Color.Transparent,
                             focusedLeadingIconColor = dialpadSearchBarFg,
@@ -2020,6 +2041,13 @@ fun DialPadContent(
                     modifier = Modifier
                         .weight(1f)
                         .height(52.dp)
+                        // v14.2.5: glass search field (see gate vars above).
+                        .liquidGlassSurface(
+                            backdrop = dialpadSearchBackdrop,
+                            shape = { CircleShape },
+                            config = dialpadSearchGlassConfig,
+                            enabled = dialpadSearchGlass
+                        )
                         // Once the hosting sheet starts closing, permanently refuse focus — stronger
                         // than reactively clearing/hiding after the fact, since it guarantees the
                         // keyboard can't be re-triggered by window refocus or any other later event
@@ -2051,8 +2079,8 @@ fun DialPadContent(
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedTextColor = dialpadSearchBarFg,
                         unfocusedTextColor = dialpadSearchBarFg,
-                        focusedContainerColor = dialpadSearchBarBg,
-                        unfocusedContainerColor = dialpadSearchBarBg,
+                        focusedContainerColor = if (dialpadSearchGlass) dialpadSearchBarGlassBg else dialpadSearchBarBg,
+                        unfocusedContainerColor = if (dialpadSearchGlass) dialpadSearchBarGlassBg else dialpadSearchBarBg,
                         focusedBorderColor = Color.Transparent,
                         unfocusedBorderColor = Color.Transparent,
                         focusedLeadingIconColor = dialpadSearchBarFg,

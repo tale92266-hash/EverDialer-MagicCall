@@ -54,7 +54,6 @@ import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.Casino
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Timer
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -64,6 +63,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -84,6 +84,9 @@ import com.coolappstore.everdialer.by.svhp.controller.util.MagicCallOption
 import com.coolappstore.everdialer.by.svhp.controller.util.MagicCallTarget
 import com.coolappstore.everdialer.by.svhp.controller.util.PreferenceManager
 import com.coolappstore.everdialer.by.svhp.controller.util.getOrderedSimAccounts
+import com.coolappstore.everdialer.by.svhp.liquidglass.LocalLiquidGlassBackdrop
+import com.coolappstore.everdialer.by.svhp.view.components.GlassAlertDialog
+import com.coolappstore.everdialer.by.svhp.view.components.liquidGlassSurface
 import org.koin.compose.koinInject
 
 private data class MagicSheetRow(
@@ -106,6 +109,22 @@ fun MagicCallSheet(
 ) {
     val context = LocalContext.current
     val prefs = koinInject<PreferenceManager>()
+
+    // v14.2.5 Liquid Glass TEST: the sheet refracts the dialpad behind
+    // it through the global MainActivity backdrop (same mechanism as
+    // the BottomBar pill). Frost surface is theme-aware (surface colour
+    // at 50% alpha) so rows stay readable; the sheet container itself
+    // goes transparent when glass is on, solid otherwise.
+    val settingsVer by prefs.settingsChanged.collectAsState()
+    val sheetGlassOn = remember(settingsVer) {
+        prefs.getBoolean(PreferenceManager.KEY_LIQUID_GLASS, false)
+    } && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    val sheetBackdrop = LocalLiquidGlassBackdrop.current
+    val useSheetGlass = sheetGlassOn && sheetBackdrop != null
+    val sheetGlassConfig = remember(settingsVer) {
+        prefs.getLiquidGlassConfig(PreferenceManager.KEY_LG_MAGIC_SHEET)
+    }
+    val sheetFrostColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.5f)
 
     var pendingOption by remember { mutableStateOf<MagicCallOption?>(null) }
     var showDefaultDialerPrompt by remember { mutableStateOf(false) }
@@ -276,11 +295,24 @@ fun MagicCallSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        // v14.2.5: glass sheet — transparent container so the refracted
+        // backdrop shows; the frost layer is painted by liquidGlassSurface
+        // below. ModalBottomSheet's own slide-up spring animation is
+        // kept (spec: slide-up spring + fade, drag-to-dismiss intact).
+        containerColor = if (useSheetGlass) Color.Transparent
+        else MaterialTheme.colorScheme.surfaceContainerHigh
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .liquidGlassSurface(
+                    backdrop = sheetBackdrop,
+                    shape = { RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp) },
+                    config = sheetGlassConfig,
+                    enabled = useSheetGlass,
+                    surfaceColor = if (useSheetGlass) sheetFrostColor else null
+                )
                 .padding(horizontal = 20.dp)
                 .padding(bottom = 28.dp)
         ) {
@@ -448,7 +480,9 @@ fun MagicCallSheet(
     }
 
     if (showDefaultDialerPrompt) {
-        AlertDialog(
+        // v14.2.5: glass + new popup animation (scale 0.92→1 spring +
+        // fade in, scale 0.96 + fade out) via the shared wrapper.
+        GlassAlertDialog(
             onDismissRequest = { showDefaultDialerPrompt = false; pendingOption = null },
             title = { Text(text = "Save this call to the call log?") },
             text = {

@@ -5,6 +5,7 @@ import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -79,10 +80,17 @@ object TabTransitionStyle : NavHostAnimatedDestinationStyle() {
     private fun isTabRoute(route: String?): Boolean = routeOrder(route) >= 0
 
     override val enterTransition: AnimatedContentTransitionScope<NavBackStackEntry>.() -> EnterTransition = enterTransition@ {
-        // v14.2.2: contact profile (ContactDetails) — NO animation on this
-        // route in either direction (plain/default transition, Sam's order).
-        // SMS chat routes are untouched.
-        if (isContactDetailsRoute(targetState.destination.route) || isContactDetailsRoute(initialState.destination.route)) return@enterTransition EnterTransition.None
+        // v14.2.5 (Sam's order): contact profile (ContactDetails) gets the
+        // NEW animation instead of v14.2.2's None — any screen entering
+        // with the profile on either side of the transition slides in
+        // from the right (300ms, FastOutSlowIn + fade). SMS chat routes
+        // are untouched.
+        if (isContactDetailsRoute(targetState.destination.route)) return@enterTransition slideInHorizontally(
+            tween(300, easing = FastOutSlowInEasing)
+        ) { it } + fadeIn(tween(300, easing = FastOutSlowInEasing))
+        if (isContactDetailsRoute(initialState.destination.route)) return@enterTransition slideInHorizontally(
+            tween(300, easing = FastOutSlowInEasing)
+        ) { it } + fadeIn(tween(300, easing = FastOutSlowInEasing))
         val fromTab = isTabRoute(initialState.destination.route)
         val toTab   = isTabRoute(targetState.destination.route)
         val fromIdx = routeOrder(initialState.destination.route)
@@ -167,10 +175,14 @@ object TabTransitionStyle : NavHostAnimatedDestinationStyle() {
     }
 
     override val exitTransition: AnimatedContentTransitionScope<NavBackStackEntry>.() -> ExitTransition = exitTransition@ {
-        // v14.2.2: contact profile (ContactDetails) — NO animation on this
-        // route in either direction (plain/default transition, Sam's order).
-        // SMS chat routes are untouched.
-        if (isContactDetailsRoute(targetState.destination.route) || isContactDetailsRoute(initialState.destination.route)) return@exitTransition ExitTransition.None
+        // v14.2.5: profile exits to the right when leaving it; the tab
+        // underneath exits to the left when the profile enters.
+        if (isContactDetailsRoute(initialState.destination.route)) return@exitTransition slideOutHorizontally(
+            tween(300, easing = FastOutSlowInEasing)
+        ) { -it } + fadeOut(tween(300, easing = FastOutSlowInEasing))
+        if (isContactDetailsRoute(targetState.destination.route)) return@exitTransition slideOutHorizontally(
+            tween(300, easing = FastOutSlowInEasing)
+        ) { -it } + fadeOut(tween(300, easing = FastOutSlowInEasing))
         val fromTab = isTabRoute(initialState.destination.route)
         val toTab   = isTabRoute(targetState.destination.route)
         val fromIdx = routeOrder(initialState.destination.route)
@@ -242,10 +254,14 @@ object TabTransitionStyle : NavHostAnimatedDestinationStyle() {
     // slide in from the same hardcoded side no matter where the user has actually placed that
     // tab in Settings > Appearance > Tab Sections.
     override val popEnterTransition: AnimatedContentTransitionScope<NavBackStackEntry>.() -> EnterTransition = popEnterTransition@ {
-        // v14.2.2: contact profile (ContactDetails) — NO animation on this
-        // route in either direction (plain/default transition, Sam's order).
-        // SMS chat routes are untouched.
-        if (isContactDetailsRoute(targetState.destination.route) || isContactDetailsRoute(initialState.destination.route)) return@popEnterTransition EnterTransition.None
+        // v14.2.5: popping back TO the profile slides it in from the
+        // left; popping FROM the profile slides the tab in from the right.
+        if (isContactDetailsRoute(targetState.destination.route)) return@popEnterTransition slideInHorizontally(
+            tween(300, easing = FastOutSlowInEasing)
+        ) { -it } + fadeIn(tween(300, easing = FastOutSlowInEasing))
+        if (isContactDetailsRoute(initialState.destination.route)) return@popEnterTransition slideInHorizontally(
+            tween(300, easing = FastOutSlowInEasing)
+        ) { it } + fadeIn(tween(300, easing = FastOutSlowInEasing))
         val fromTab = isTabRoute(initialState.destination.route)
         val toTab   = isTabRoute(targetState.destination.route)
         val fromIdx = routeOrder(initialState.destination.route)
@@ -320,10 +336,14 @@ object TabTransitionStyle : NavHostAnimatedDestinationStyle() {
     }
 
     override val popExitTransition: AnimatedContentTransitionScope<NavBackStackEntry>.() -> ExitTransition = popExitTransition@ {
-        // v14.2.2: contact profile (ContactDetails) — NO animation on this
-        // route in either direction (plain/default transition, Sam's order).
-        // SMS chat routes are untouched.
-        if (isContactDetailsRoute(targetState.destination.route) || isContactDetailsRoute(initialState.destination.route)) return@popExitTransition ExitTransition.None
+        // v14.2.5: profile pops out to the right; the tab underneath pops
+        // out to the left when the profile is entered.
+        if (isContactDetailsRoute(initialState.destination.route)) return@popExitTransition slideOutHorizontally(
+            tween(300, easing = FastOutSlowInEasing)
+        ) { it } + fadeOut(tween(300, easing = FastOutSlowInEasing))
+        if (isContactDetailsRoute(targetState.destination.route)) return@popExitTransition slideOutHorizontally(
+            tween(300, easing = FastOutSlowInEasing)
+        ) { it } + fadeOut(tween(300, easing = FastOutSlowInEasing))
         val fromTab = isTabRoute(initialState.destination.route)
         val toTab   = isTabRoute(targetState.destination.route)
         val fromIdx = routeOrder(initialState.destination.route)

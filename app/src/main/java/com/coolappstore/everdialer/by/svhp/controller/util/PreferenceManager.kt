@@ -1398,6 +1398,15 @@ class PreferenceManager(context: Context) {
         const val KEY_LG_DIALPAD_CALL_BUTTON   = "lg_dialpad_call_button"
         const val KEY_LG_CONTACTS_FAB          = "lg_contacts_fab"
         const val KEY_LG_RECENTS_FAB           = "lg_recents_fab"
+        // v14.2.5 Liquid Glass TEST — new glass surfaces (all default ON,
+        // gated by the master KEY_LIQUID_GLASS switch like the others).
+        const val KEY_LG_SEARCH_BAR            = "lg_search_bar"
+        const val KEY_LG_MAGIC_SHEET           = "lg_magic_sheet"
+        const val KEY_LG_MAGIC_BUTTONS         = "lg_magic_buttons"
+        const val KEY_LG_DIALOG                = "lg_dialog"
+        // v14.2.5 one-time migration flag: master glass switch turned on
+        // once so the test version shows glass out of the box.
+        const val KEY_LIQUID_GLASS_TEST_1425   = "liquid_glass_test_1425_done"
         const val KEY_BLUR_EFFECTS            = "blur_effects_ui"
         // Material Blur effect elements
         const val KEY_BLUR_BOTTOM_NAV          = "blur_bottom_nav"
