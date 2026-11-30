@@ -184,7 +184,7 @@ class CallService : InCallService() {
     /** Best CNAP name for a call: captured live, else the live details, else the cache. */
     private fun cnapFor(call: Call): String? {
         if (!com.coolappstore.everdialer.by.svhp.controller.util.CnapManager.isEnabled(prefs)) return null
-        cnapByCall[call]?.let { return it.cnapName }
+        cnapByCall[call]?.let { return it.name }
         com.coolappstore.everdialer.by.svhp.controller.util.CnapManager.cnapNameFor(call)?.let { return it }
         val number = try {
             call.details?.handle?.schemeSpecificPart?.let { android.net.Uri.decode(it) } ?: ""
@@ -222,7 +222,7 @@ class CallService : InCallService() {
             // (answered, missed or rejected — all three end up here).
             cnapByCall[call]?.let { captured ->
                 com.coolappstore.everdialer.by.svhp.controller.util.CnapManager.saveToCallLog(
-                    this, captured.number, captured.callDateMs, captured.cnapName
+                    this, captured.number, captured.callDateMs, captured.name
                 )
             }
 
