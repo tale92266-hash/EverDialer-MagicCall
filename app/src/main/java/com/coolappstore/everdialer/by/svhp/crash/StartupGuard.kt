@@ -63,6 +63,29 @@
  * Glass-capable activities re-arm the marker on resume/create
  * (MainActivity, MagicCallActivity) so a recreation or a
  * cross-activity switch cannot silently drop the protection.
+ *
+ * v14.2.14 — false-positive fix (Sam's marker #9, 2026-11-30):
+ * an app update kills the old process without a clean exit, so the
+ * first launch of the NEW version found a stale marker and fired
+ * the guard for a crash that never happened (marker #9: previous
+ * version 14.2.11, phases stopped before any activity was ever
+ * created, 27-min gap — the update install stopped the old
+ * process). Two fixes: (1) version-mismatch = update, not a
+ * crash — if the marker's version code differs from this build's,
+ * the marker is cleared silently, glass is NOT forced OFF, and no
+ * crash file is written (a clearly-labelled update NOTE file is
+ * written to Download instead, so nobody mistakes it for a
+ * crash). Same treatment when the previous launch never reached
+ * any UI (no activity-oncreate phase) while glass was already OFF
+ * — that cannot be a foreground glass crash; it is an update, a
+ * system kill, or a force-stop of a process that never drew.
+ * A real guard fire still needs: same version + no clean exit,
+ * and glass ON (or UI reached) — the v14.2.10 1-launch recovery
+ * is unchanged. (2) Phase log is per-launch: markLaunchStarted
+ * clears the phase file after capturing the previous launch's
+ * phases, so the next marker shows ONLY the launch it belongs to
+ * (marker #10 mixed 17:29 + 17:56 phases because the log
+ * accumulated across launches).
  */
 
 package com.coolappstore.everdialer.by.svhp.crash
@@ -82,6 +105,14 @@ object StartupGuard {
 
     /** Marker file left in Download when the guard fires (dex-check key). */
     const val NATIVE_CRASH_MARKER_FILE = "SmartDialer-native-crash-detected.txt"
+
+    /**
+     * v14.2.14 — note file left in Download when a stale marker turns
+     * out NOT to be a crash (app update, or a process that died before
+     * any UI). Deliberately a DIFFERENT name from the crash marker so
+     * nobody mistakes it for one (dex-check key).
+     */
+    const val UPDATE_NOTE_FILE = "SmartDialer-app-updated.txt"
 
     private const val MARKER_DIR = "crash-guard"
     private const val MARKER_NAME = "startup-marker"
@@ -161,7 +192,7 @@ object StartupGuard {
         return try {
             val appContext = context.applicationContext
             val marker = File(File(appContext.filesDir, MARKER_DIR), MARKER_NAME)
-            val previousCrashed = marker.exists()
+            var previousCrashed = marker.exists()
             if (previousCrashed) {
                 val previousInfo = try {
                     marker.readText(Charsets.UTF_8)
@@ -174,25 +205,80 @@ object StartupGuard {
                 // decisive about glass ON/OFF at crash time.
                 val glassState = readGlassState(appContext)
                 val phaseInfo = readPhase(appContext)
-                // Force glass OFF so this launch can draw its first frame.
-                // commit() (not apply()): the write must be on disk
-                // before anything else runs — if this process also dies
-                // before an async apply() flushes, the next launch would
-                // read glass ON again.
-                try {
-                    appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-                        .edit().putBoolean(KEY_LIQUID_GLASS, false).commit()
-                } catch (_: Throwable) {
+                // v14.2.14 — false-positive check BEFORE any force-OFF.
+                // (1) App update: the marker's version code differs
+                // from this build's — the update install killed the
+                // old process without a clean exit. That is not a
+                // crash (marker #9). (2) Died before any UI: no
+                // activity-oncreate phase while glass was already OFF
+                // — that cannot be a foreground glass crash; it is an
+                // update, a system kill, or a force-stop of a process
+                // that never drew. Both cases: clear silently, force
+                // NOTHING off, write NO crash file — only a
+                // clearly-labelled note so nobody mistakes it for a
+                // crash. A real guard fire still needs same version
+                // + no clean exit, with glass ON or UI reached.
+                val previousVersionCode = parseMarkerVersionCode(previousInfo)
+                val isUpdate = previousVersionCode != null &&
+                    previousVersionCode != BuildConfig.VERSION_CODE
+                val reachedUi = phaseInfo.contains("activity-oncreate")
+                val glassMasterOn = glassState.contains("master=true")
+                if (isUpdate || (!reachedUi && !glassMasterOn)) {
+                    val reason = if (isUpdate) {
+                        "the app was UPDATED from version code " +
+                            "$previousVersionCode to ${BuildConfig.VERSION_CODE} " +
+                            "— the update install stopped the old process " +
+                            "before it could exit cleanly"
+                    } else {
+                        "the previous launch ended before any UI was drawn " +
+                            "(no activity was ever created) while Liquid Glass " +
+                            "was already OFF — an app update, a system kill, " +
+                            "or a force-stop of a process that never drew"
+                    }
+                    try {
+                        CrashReporter.writeTextFileToDownloads(
+                            appContext,
+                            UPDATE_NOTE_FILE,
+                            buildUpdateNoteText(previousInfo, glassState, phaseInfo, reason)
+                        )
+                    } catch (_: Throwable) {
+                    }
+                    // Not a crash: the guard does not fire.
+                    previousCrashed = false
+                } else {
+                    // Force glass OFF so this launch can draw its first frame.
+                    // commit() (not apply()): the write must be on disk
+                    // before anything else runs — if this process also dies
+                    // before an async apply() flushes, the next launch would
+                    // read glass ON again.
+                    try {
+                        appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                            .edit().putBoolean(KEY_LIQUID_GLASS, false).commit()
+                    } catch (_: Throwable) {
+                    }
+                    // Leave evidence in Download so we know the guard fired.
+                    try {
+                        CrashReporter.writeTextFileToDownloads(
+                            appContext,
+                            NATIVE_CRASH_MARKER_FILE,
+                            buildMarkerText(previousInfo, glassState, phaseInfo)
+                        )
+                    } catch (_: Throwable) {
+                    }
                 }
-                // Leave evidence in Download so we know the guard fired.
-                try {
-                    CrashReporter.writeTextFileToDownloads(
-                        appContext,
-                        NATIVE_CRASH_MARKER_FILE,
-                        buildMarkerText(previousInfo, glassState, phaseInfo)
-                    )
-                } catch (_: Throwable) {
-                }
+            }
+            // v14.2.14 — phase log is per-launch: the old phases
+            // belong to the previous launch and were just captured
+            // above (or there was no stale marker at all), so clear
+            // the file now — unconditionally, so even a phase file
+            // left over by a markCleanExit window cannot leak into
+            // this launch. This launch's phases (the provider
+            // records "provider ..." right after this call) start
+            // from a clean file instead of appending to the previous
+            // launch's log (marker #10 mixed two launches' phases).
+            try {
+                File(File(appContext.filesDir, MARKER_DIR), PHASE_NAME).delete()
+            } catch (_: Throwable) {
             }
             // Fresh marker for this launch (overwrites any stale one).
             try {
@@ -266,6 +352,62 @@ object StartupGuard {
         val isoLocal = SimpleDateFormat("yyyy-MM-dd HH:mm:ss z", Locale.US).format(now)
         return "version=${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})\n" +
             "started=$isoLocal\n"
+    }
+
+    /**
+     * v14.2.14 — version code out of a marker line
+     * ("version=14.2.11 (29)"), or null when the marker is unreadable
+     * or malformed. A null result must NEVER be treated as an update
+     * (unknown = guard fires, the safe direction).
+     */
+    private fun parseMarkerVersionCode(previousInfo: String): Int? {
+        return try {
+            val match = Regex("version=.*\\((\\d+)\\)").find(previousInfo)
+            match?.groupValues?.getOrNull(1)?.toIntOrNull()
+        } catch (_: Throwable) {
+            null
+        }
+    }
+
+    /**
+     * v14.2.14 — text of the Download note for a stale marker that
+     * was NOT a crash. Deliberately titled "app updated (NOT a
+     * crash)" and written to a DIFFERENT file (UPDATE_NOTE_FILE) so
+     * it can never be mistaken for the guard-fire crash marker.
+     */
+    private fun buildUpdateNoteText(
+        previousInfo: String,
+        glassState: String,
+        phaseInfo: String,
+        reason: String
+    ): String {
+        val now = Date()
+        val isoLocal = SimpleDateFormat("yyyy-MM-dd HH:mm:ss z", Locale.US).format(now)
+        val isoUtc = SimpleDateFormat("yyyy-MM-dd HH:mm:ss 'UTC'", Locale.US).apply {
+            timeZone = TimeZone.getTimeZone("UTC")
+        }.format(now)
+        return StringBuilder()
+            .appendLine("SmartDialer Pro — app updated (NOT a crash)")
+            .appendLine("App: ${BuildConfig.APPLICATION_ID}")
+            .appendLine("Version now: ${BuildConfig.VERSION_NAME} (code ${BuildConfig.VERSION_CODE})")
+            .appendLine("Device: ${Build.MANUFACTURER} ${Build.MODEL} (${Build.DEVICE})")
+            .appendLine("Android: ${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT})")
+            .appendLine("Time: $isoLocal / $isoUtc")
+            .appendLine()
+            .appendLine("The previous launch ended without a clean exit because")
+            .appendLine(reason + ".")
+            .appendLine("This is NOT a crash — the guard did NOT fire.")
+            .appendLine("Liquid Glass was left exactly as it was; nothing was")
+            .appendLine("forced OFF. No action is needed.")
+            .appendLine()
+            .appendLine("--- what the guard found on this launch ---")
+            .appendLine("glass at guard time: $glassState")
+            .appendLine("startup phases reached by the previous launch:")
+            .appendLine(phaseInfo)
+            .appendLine()
+            .appendLine("--- previous launch marker ---")
+            .append(previousInfo)
+            .toString()
     }
 
     private fun buildMarkerText(previousInfo: String, glassState: String, phaseInfo: String): String {
