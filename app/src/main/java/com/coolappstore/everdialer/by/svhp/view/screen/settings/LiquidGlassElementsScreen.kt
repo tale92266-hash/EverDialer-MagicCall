@@ -152,8 +152,12 @@ fun LiquidGlassElementsScreen(
 
     // v14.2.11 — per-effect isolation test toggles (all default OFF).
     // Sam turns ONE ON at a time (master ON), presses Back, and the
-    // effect that crashes is the culprit. Independent toggles: the
-    // test plan says one at a time, the code does not enforce it.
+    // effect that crashes is the culprit.
+    // v14.2.15 — enforced, not just documented: the three toggles
+    // are mutually exclusive (radio behaviour) and turning the master
+    // ON resets all three to OFF. Marker #12/#13 proved Sam kept
+    // testing full-glass (all three ON — prefs persist across
+    // launches) so Step 0 was never actually run.
     var isTestBlurEnabled by remember {
         mutableStateOf(prefs.getBoolean(PreferenceManager.KEY_LG_TEST_BLUR, false))
     }
@@ -279,6 +283,22 @@ fun LiquidGlassElementsScreen(
                                 onCheckedChange = { newValue ->
                                     isLgMainEnabled = newValue
                                     prefs.setBoolean(PreferenceManager.KEY_LIQUID_GLASS, newValue)
+                                    // v14.2.15 — Marker #12/#13: Sam turned
+                                    // the master ON with all three test
+                                    // toggles already ON (prefs persist
+                                    // across launches), so every test was
+                                    // full-glass and Step 0 was never run.
+                                    // Master ON now resets all three test
+                                    // toggles to OFF, so every master-ON
+                                    // test starts from the Step 0 state.
+                                    if (newValue) {
+                                        isTestBlurEnabled = false
+                                        isTestHighlightEnabled = false
+                                        isTestLensEnabled = false
+                                        prefs.setBoolean(PreferenceManager.KEY_LG_TEST_BLUR, false)
+                                        prefs.setBoolean(PreferenceManager.KEY_LG_TEST_HIGHLIGHT, false)
+                                        prefs.setBoolean(PreferenceManager.KEY_LG_TEST_LENS, false)
+                                    }
                                 }
                             )
                         }
@@ -300,7 +320,7 @@ fun LiquidGlassElementsScreen(
                                 color = MaterialTheme.colorScheme.primary
                             )
                             Text(
-                                text = "Turn ON only ONE effect at a time, then press Back. The one that crashes is the culprit.",
+                                text = "Only one effect can be ON at a time — turning one ON turns the others OFF. Turning the master ON resets all three to OFF. Press Back after each change; the effect that crashes is the culprit.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -321,6 +341,15 @@ fun LiquidGlassElementsScreen(
                                 onCheckedChange = { newValue ->
                                     isTestBlurEnabled = newValue
                                     prefs.setBoolean(PreferenceManager.KEY_LG_TEST_BLUR, newValue)
+                                    // v14.2.15 — radio behaviour: only one
+                                    // test effect at a time. Turning this
+                                    // ON turns the other two OFF.
+                                    if (newValue) {
+                                        isTestHighlightEnabled = false
+                                        isTestLensEnabled = false
+                                        prefs.setBoolean(PreferenceManager.KEY_LG_TEST_HIGHLIGHT, false)
+                                        prefs.setBoolean(PreferenceManager.KEY_LG_TEST_LENS, false)
+                                    }
                                 }
                             )
                             HorizontalDivider(
@@ -337,6 +366,13 @@ fun LiquidGlassElementsScreen(
                                 onCheckedChange = { newValue ->
                                     isTestHighlightEnabled = newValue
                                     prefs.setBoolean(PreferenceManager.KEY_LG_TEST_HIGHLIGHT, newValue)
+                                    // v14.2.15 — radio behaviour (see Blur).
+                                    if (newValue) {
+                                        isTestBlurEnabled = false
+                                        isTestLensEnabled = false
+                                        prefs.setBoolean(PreferenceManager.KEY_LG_TEST_BLUR, false)
+                                        prefs.setBoolean(PreferenceManager.KEY_LG_TEST_LENS, false)
+                                    }
                                 }
                             )
                             HorizontalDivider(
@@ -353,6 +389,13 @@ fun LiquidGlassElementsScreen(
                                 onCheckedChange = { newValue ->
                                     isTestLensEnabled = newValue
                                     prefs.setBoolean(PreferenceManager.KEY_LG_TEST_LENS, newValue)
+                                    // v14.2.15 — radio behaviour (see Blur).
+                                    if (newValue) {
+                                        isTestBlurEnabled = false
+                                        isTestHighlightEnabled = false
+                                        prefs.setBoolean(PreferenceManager.KEY_LG_TEST_BLUR, false)
+                                        prefs.setBoolean(PreferenceManager.KEY_LG_TEST_HIGHLIGHT, false)
+                                    }
                                 }
                             )
                         }
