@@ -885,6 +885,9 @@ fun RivoIconBox(
 fun RivoListItem(
     headline: String,
     supporting: String? = null,
+    /** Optional small second line under `supporting` (e.g. a CNAP name under a saved
+     *  contact's number). Null = not shown, no layout change anywhere else. */
+    supportingSecondLine: String? = null,
     headlineMaxLines: Int = 1,
     leadingIcon: ImageVector? = null,
     iconContainerColor: Color? = null,
@@ -1055,6 +1058,7 @@ fun RivoListItem(
 
             val displayHeadline = com.coolappstore.everdialer.by.svhp.controller.util.tr(headline)
             val displaySupporting = supporting?.let { com.coolappstore.everdialer.by.svhp.controller.util.tr(it) }
+            val displaySecondLine = supportingSecondLine?.let { com.coolappstore.everdialer.by.svhp.controller.util.tr(it) }
 
             Column(modifier = Modifier.weight(1f)) {
                 if (headlineStartContent != null || headlineEndContent != null) {
@@ -1116,6 +1120,15 @@ fun RivoListItem(
                             overflow = TextOverflow.Ellipsis
                         )
                     }
+                }
+                if (!displaySecondLine.isNullOrBlank()) {
+                    Text(
+                        text = displaySecondLine,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
             }
 

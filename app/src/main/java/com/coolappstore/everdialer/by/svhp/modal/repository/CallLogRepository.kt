@@ -6,6 +6,7 @@ import android.os.Build
 import android.provider.CallLog
 import android.provider.ContactsContract
 import android.telephony.SubscriptionManager
+import com.coolappstore.everdialer.by.svhp.controller.util.CnapManager
 import com.coolappstore.everdialer.by.svhp.controller.util.ContactsHiderManager
 import com.coolappstore.everdialer.by.svhp.controller.util.PreferenceManager
 import com.coolappstore.everdialer.by.svhp.controller.util.normalizeNumberDigits
@@ -192,6 +193,12 @@ class CallLogRepository(
         val rawCalls = readRawCallLogRows(limit)
         val dedupedCalls = dedupeDuplicateProviderRows(rawCalls)
 
+        // CNAP: whole local cache loaded once for this build (cheap in-memory lookups
+        // per row). When the toggle is OFF, behave exactly as before — the provider's
+        // CACHED_NAME and the cache are both ignored.
+        val cnapEnabled = prefs.getBoolean(PreferenceManager.KEY_CNAP_ENABLED, true)
+        val cnapCache = if (cnapEnabled) CnapManager.getAllCached(context) else emptyMap()
+
         val hiddenIds = ContactsHiderManager.getHiddenIds(prefs)
         val showBlockedInCallLogs = prefs.getBoolean(PreferenceManager.KEY_SHOW_BLOCKED_CALLS_IN_CALL_LOGS, false)
 
@@ -206,8 +213,24 @@ class CallLogRepository(
                 continue
             }
             val resolvedMatchName = match?.name?.takeIf { it.isNotBlank() }
-            val displayName = resolvedMatchName ?: raw.number
-            val isCallerIdName = false
+            // CNAP: the row's CACHED_NAME (written at call end from the live network
+            // name, or by Telecom itself) first, then the local cache. Only used when
+            // there is no saved contact — a contact's name always wins.
+            val rowCnap = if (cnapEnabled) {
+                raw.cachedName?.let { CnapManager.cleanCnapName(it, raw.number) }
+            } else null
+            val cacheCnap = if (cnapEnabled) {
+                cnapCache[CnapManager.cacheKey(raw.number)]
+                    ?.let { CnapManager.cleanCnapName(it, raw.number) }
+            } else null
+            val cnapName = rowCnap ?: cacheCnap
+            val displayName = resolvedMatchName ?: cnapName ?: raw.number
+            val isCallerIdName = resolvedMatchName == null && cnapName != null
+            // §3a: saved contact — CNAP line under the name (cache only; the row's
+            // CACHED_NAME for a saved contact is the contact name itself).
+            val entryCnapLine = if (resolvedMatchName != null) {
+                cacheCnap?.takeIf { it != resolvedMatchName && it != raw.number }
+            } else null
 
             val lastEntry = callLogs.lastOrNull()
             // Only merge consecutive rows into one grouped entry when they're the same number
@@ -243,6 +266,7 @@ class CallLogRepository(
                         contactId = match?.contactId?.toString(),
                         types = listOf(raw.type),
                         isCallerIdName = isCallerIdName,
+                        cnapName = entryCnapLine,
                         simSlot = raw.simSlot,
                         callIds = raw.callIds,
                         dates = listOf(raw.date)

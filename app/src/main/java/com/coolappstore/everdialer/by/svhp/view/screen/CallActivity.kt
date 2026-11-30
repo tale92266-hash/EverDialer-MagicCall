@@ -78,6 +78,7 @@ import coil.request.ImageRequest
 import com.coolappstore.everdialer.by.svhp.controller.CallService
 import com.coolappstore.everdialer.by.svhp.controller.CallSession
 import com.coolappstore.everdialer.by.svhp.controller.util.CallButtonPrefs
+import com.coolappstore.everdialer.by.svhp.controller.util.CnapManager
 import com.coolappstore.everdialer.by.svhp.controller.util.NoteManager
 import com.coolappstore.everdialer.by.svhp.controller.util.makeCall
 import com.coolappstore.everdialer.by.svhp.controller.util.PreferenceManager
@@ -476,6 +477,28 @@ class CallActivity : FragmentActivity() {
                         }
                     }
 
+                    // CNAP (network-provided caller name): live from Telecom details, else
+                    // the local cache. A plain val, not remember — the session StateFlow
+                    // rebuilds on onDetailsChanged, so a name arriving late shows up on
+                    // recomposition without reopening the screen.
+                    val cnapEnabled = remember(settingsVersion) {
+                        prefs.getBoolean(PreferenceManager.KEY_CNAP_ENABLED, true)
+                    }
+                    val cnapName: String? = if (!cnapEnabled || isConference) null else run {
+                        val live = try { call?.let { CnapManager.cnapNameFor(it) } } catch (_: Throwable) { null }
+                        live ?: if (number.isNotEmpty()) CnapManager.getCached(this@CallActivity, number) else null
+                    }
+                    // §3a — saved contact ke neeche wali line: sirf jab contact hai aur CNAP
+                    // naam contact ke naam aur number dono se alag hai. Unsaved number par
+                    // CNAP naam khud title hota hai, isliye teesri line nahi.
+                    val cnapLine: String? = when {
+                        cnapName == null -> null
+                        initialContact == null -> null
+                        hideNames && initialContact.id in hiddenIds -> null
+                        cnapName.equals(initialContact.name, ignoreCase = true) -> null
+                        cnapName == number -> null
+                        else -> cnapName
+                    }
                     var contactName by remember(number, isConference) {
                         mutableStateOf(
                             if (isConference) {
@@ -484,7 +507,7 @@ class CallActivity : FragmentActivity() {
                                 else "Conference call"
                             } else if (initialContact != null) {
                                 if (hideNames && initialContact.id in hiddenIds) number else initialContact.name
-                            } else number.ifEmpty { "" }
+                            } else cnapName ?: number.ifEmpty { "" }
                         )
                     }
                     var photoUri by remember(number, isConference) {
@@ -505,11 +528,16 @@ class CallActivity : FragmentActivity() {
                             try { contactsRepo.getContactByNumber(heldNumber) } catch (_: Exception) { null }
                         } else null
                     }
+                    // CNAP for the held (second) call — same chain as the main call.
+                    val heldCnapName: String? = if (!cnapEnabled || isConference) null else run {
+                        val live = try { heldCall?.let { CnapManager.cnapNameFor(it) } } catch (_: Throwable) { null }
+                        live ?: if (heldNumber.isNotEmpty()) CnapManager.getCached(this@CallActivity, heldNumber) else null
+                    }
                     var heldContactName by remember(heldNumber) {
                         mutableStateOf(
                             if (initialHeldContact != null) {
                                 if (hideNames && initialHeldContact.id in hiddenIds) heldNumber else initialHeldContact.name
-                            } else heldNumber.ifEmpty { "Unknown" }
+                            } else heldCnapName ?: heldNumber.ifEmpty { "Unknown" }
                         )
                     }
                     var heldPhotoUri by remember(heldNumber) {
@@ -528,11 +556,16 @@ class CallActivity : FragmentActivity() {
                             try { contactsRepo.getContactByNumber(incomingNumber) } catch (_: Exception) { null }
                         } else null
                     }
+                    // CNAP for the incoming waiting (second) call — same chain.
+                    val incomingCnapName: String? = if (!cnapEnabled || isConference) null else run {
+                        val live = try { incomingCall?.let { CnapManager.cnapNameFor(it) } } catch (_: Throwable) { null }
+                        live ?: if (incomingNumber.isNotEmpty()) CnapManager.getCached(this@CallActivity, incomingNumber) else null
+                    }
                     var incomingContactName by remember(incomingNumber) {
                         mutableStateOf(
                             if (initialIncomingContact != null) {
                                 if (hideNames && initialIncomingContact.id in hiddenIds) incomingNumber else initialIncomingContact.name
-                            } else incomingNumber.ifEmpty { "Unknown" }
+                            } else incomingCnapName ?: incomingNumber.ifEmpty { "Unknown" }
                         )
                     }
                     var incomingPhotoUri by remember(incomingNumber) {
@@ -543,7 +576,7 @@ class CallActivity : FragmentActivity() {
                         )
                     }
 
-                    LaunchedEffect(number, isConference, conferenceParticipantNames, confName1, confName2, confPhoto1) {
+                    LaunchedEffect(number, isConference, conferenceParticipantNames, confName1, confName2, confPhoto1, cnapName) {
                         if (isConference) {
                             contactName = if (confName1.isNotBlank() && confName2.isNotBlank()) {
                                 "$confName1 & $confName2"
@@ -561,7 +594,8 @@ class CallActivity : FragmentActivity() {
                                 photoUri = if (hideNames && contact.id in hiddenIds) null else contact.photoUri
                                 contactId = contact.id
                             } else {
-                                contactName = number
+                                // CNAP: unsaved number shows the network name, not the number.
+                                contactName = cnapName ?: number
                                 contactId = null
                             }
                         } else {
@@ -570,14 +604,14 @@ class CallActivity : FragmentActivity() {
                         }
                     }
 
-                    LaunchedEffect(heldNumber) {
+                    LaunchedEffect(heldNumber, heldCnapName) {
                         if (heldNumber.isNotEmpty()) {
                             val c = contactsRepo.getContactByNumber(heldNumber)
                             if (c != null) {
                                 heldContactName = if (hideNames && c.id in hiddenIds) heldNumber else c.name
                                 heldPhotoUri = if (hideNames && c.id in hiddenIds) null else c.photoUri
                             } else {
-                                heldContactName = heldNumber
+                                heldContactName = heldCnapName ?: heldNumber
                                 heldPhotoUri = null
                             }
                         } else {
@@ -586,12 +620,14 @@ class CallActivity : FragmentActivity() {
                         }
                     }
 
-                    LaunchedEffect(incomingNumber) {
+                    LaunchedEffect(incomingNumber, incomingCnapName) {
                         if (incomingNumber.isNotEmpty()) {
                             val c = contactsRepo.getContactByNumber(incomingNumber)
                             if (c != null) {
                                 incomingContactName = if (hideNames && c.id in hiddenIds) incomingNumber else c.name
                                 incomingPhotoUri = if (hideNames && c.id in hiddenIds) null else c.photoUri
+                            } else {
+                                incomingContactName = incomingCnapName ?: incomingNumber
                             }
                         }
                     }
@@ -611,6 +647,9 @@ class CallActivity : FragmentActivity() {
                         phoneNumber = if (isConference && number.isEmpty()) {
                             if (confNum1.isNotEmpty() && confNum2.isNotEmpty()) "$confNum1 & $confNum2" else ""
                         } else number,
+                        // §3a: CNAP line under a saved contact (null for unsaved — there the
+                        // CNAP name IS the title already).
+                        cnapName = cnapLine,
                         photoUri = photoUri,
                         audioState = audioState,
                         hasHeldCall = effectiveHeldCall,
@@ -1321,6 +1360,10 @@ fun ExpressiveCallScreen(
     contactName: String,
     contactId: String? = null,
     phoneNumber: String = "",
+    /** CNAP name for a saved contact — shown small under the number (§3a). Null when
+     *  there is no CNAP name, or when the contact is unsaved (then the CNAP name is
+     *  already the title). */
+    cnapName: String? = null,
     photoUri: String?,
     audioState: CallAudioState?,
     hasHeldCall: Boolean = false,
@@ -2535,6 +2578,19 @@ fun ExpressiveCallScreen(
                                     textAlign = androidx.compose.ui.text.style.TextAlign.Center
                                 )
                             }
+                            // §3a: CNAP name under a saved contact (landscape: no number line
+                            // is shown here, so it sits directly under the name, muted).
+                            if (cnapName != null) {
+                                Text(
+                                    text = cnapName,
+                                    style = MaterialTheme.typography.bodyMedium.copy(shadow = textShadow),
+                                    color = subtleColor,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                    modifier = Modifier.padding(top = 2.dp)
+                                )
+                            }
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 6.dp)) {
                                 if (showSimBadge && simSlot in 0..1) {
                                     SimSlotBadge(slot = simSlot, modifier = Modifier.size(width = 16.dp, height = 19.dp))
@@ -2846,6 +2902,17 @@ fun ExpressiveCallScreen(
                                                 textAlign = if (isCircleShape) androidx.compose.ui.text.style.TextAlign.Center else androidx.compose.ui.text.style.TextAlign.Start
                                             )
                                         }
+                                        // §3a: CNAP name under a saved contact's number.
+                                        if (cnapName != null && showPhoneNumber && phoneNumber.isNotBlank()) {
+                                            Text(
+                                                text = cnapName,
+                                                style = phoneStyle.copy(fontSize = phoneStyle.fontSize * 0.85f),
+                                                color = onBgColor.copy(alpha = 0.6f),
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                textAlign = if (isCircleShape) androidx.compose.ui.text.style.TextAlign.Center else androidx.compose.ui.text.style.TextAlign.Start
+                                            )
+                                        }
                                         Row(
                                             verticalAlignment = Alignment.CenterVertically,
                                             horizontalArrangement = if (isCircleShape) Arrangement.Center else Arrangement.spacedBy(6.dp),
@@ -2911,6 +2978,18 @@ fun ExpressiveCallScreen(
                                     color = onBgColor.copy(alpha = if (contactName.isEmpty()) 0f else 1f),
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.padding(horizontal = 24.dp)
+                                )
+                            }
+                            // §3a: CNAP name under a saved contact's number.
+                            if (cnapName != null && showPhoneNumber && phoneNumber.isNotBlank()) {
+                                Text(
+                                    text = cnapName,
+                                    style = phoneStyle.copy(fontSize = phoneStyle.fontSize * 0.85f),
+                                    color = onBgColor.copy(alpha = 0.6f),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                                     modifier = Modifier.padding(horizontal = 24.dp)
                                 )
                             }

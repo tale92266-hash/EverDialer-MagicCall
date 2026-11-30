@@ -1,5 +1,6 @@
 package com.coolappstore.everdialer.by.svhp.view.screen.settings
 
+import android.widget.Toast
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -12,8 +13,10 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.coolappstore.everdialer.by.svhp.controller.util.CnapManager
 import com.coolappstore.everdialer.by.svhp.controller.util.PreferenceManager
 import com.coolappstore.everdialer.by.svhp.view.components.RivoAnimatedSection
 import com.coolappstore.everdialer.by.svhp.view.components.RivoExpressiveCard
@@ -37,6 +40,7 @@ import org.koin.compose.koinInject
 @Composable
 fun IncomingCallUIScreen(navigator: DestinationsNavigator, highlightKey: String? = null) {
     val prefs: PreferenceManager = koinInject()
+    val context = LocalContext.current
     val settingsVersion by prefs.settingsChanged.collectAsState()
     var highlightedKey by remember { mutableStateOf(highlightKey) }
     var showFullScreenCallUIOnAnyApps by remember {
@@ -44,6 +48,9 @@ fun IncomingCallUIScreen(navigator: DestinationsNavigator, highlightKey: String?
     }
     var showIncomingMuteButton by remember {
         mutableStateOf(prefs.getBoolean(PreferenceManager.KEY_INCOMING_SHOW_MUTE_BUTTON, false))
+    }
+    var cnapEnabled by remember {
+        mutableStateOf(prefs.getBoolean(PreferenceManager.KEY_CNAP_ENABLED, true))
     }
 
     val incomingBgType = remember(settingsVersion) {
@@ -138,6 +145,47 @@ fun IncomingCallUIScreen(navigator: DestinationsNavigator, highlightKey: String?
                                 prefs.setBoolean(PreferenceManager.KEY_INCOMING_SHOW_MUTE_BUTTON, it)
                             },
                             modifier = Modifier.settingsSearchHighlight("incoming_show_mute_button", highlightedKey) { highlightedKey = null }
+                        )
+                    }
+                }
+            }
+
+            // ── Caller Name (CNAP) ───────────────
+            RivoAnimatedSection(delayMs = 15L) {
+                Column {
+                    Text(
+                        "Caller Name (CNAP)",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = rivoHeadingColor(),
+                        modifier = Modifier.padding(start = 12.dp, bottom = 8.dp)
+                    )
+                    RivoExpressiveCard {
+                        RivoSwitchListItem(
+                            headline = "Caller name (CNAP)",
+                            supporting = "Show the network-provided name for unsaved numbers, and save it in call history",
+                            leadingIcon = Icons.Default.Person,
+                            iconContainerColor = Color(0xFF2196F3),
+                            checked = cnapEnabled,
+                            onCheckedChange = {
+                                cnapEnabled = it
+                                prefs.setBoolean(PreferenceManager.KEY_CNAP_ENABLED, it)
+                            },
+                            modifier = Modifier.settingsSearchHighlight("cnap_enabled", highlightedKey) { highlightedKey = null }
+                        )
+                        HorizontalDivider(
+                            modifier = Modifier.padding(horizontal = 16.dp),
+                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                        )
+                        RivoListItem(
+                            headline = "Clear saved CNAP names",
+                            supporting = "Remove all network-provided names stored on this phone",
+                            leadingIcon = Icons.Default.Delete,
+                            iconContainerColor = Color(0xFFF44336),
+                            modifier = Modifier.settingsSearchHighlight("cnap_clear_cache", highlightedKey) { highlightedKey = null },
+                            onClick = {
+                                CnapManager.clearCache(context)
+                                Toast.makeText(context, "CNAP names cleared", Toast.LENGTH_SHORT).show()
+                            }
                         )
                     }
                 }

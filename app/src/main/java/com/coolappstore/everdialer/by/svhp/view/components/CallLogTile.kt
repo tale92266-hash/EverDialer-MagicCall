@@ -676,6 +676,10 @@ fun CallLogTile(
                     showNumberOnSupportingLine -> log.number
                     else -> null
                 },
+                // §3a: CNAP name under a saved contact's number. Only for single-call
+                // rows with a contact — for unsaved numbers the CNAP name is already
+                // the headline, and merged/multi rows have no single CNAP to show.
+                supportingSecondLine = if (isContact && !log.isMultiCall && !log.isMergedCall) log.cnapName else null,
                 avatarName  = if (showAvatars && (!log.isMultiCall || log.secondNumber.isNullOrBlank())) avatarSourceName else null,
                 avatarForcePersonIcon = !isContact && !log.isMultiCall,
                 photoUri    = if (showAvatars && !log.isMultiCall) resolvedPhotoUri else null,

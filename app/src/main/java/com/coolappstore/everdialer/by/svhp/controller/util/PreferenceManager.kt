@@ -1277,6 +1277,9 @@ class PreferenceManager(context: Context) {
         const val KEY_SHOW_CALLER_UI        = "show_caller_ui"
         const val KEY_SHOW_FULL_SCREEN_INCOMING_ON_ANY_APPS = "show_fullscreen_call_ui_on_any_apps"
         const val KEY_INCOMING_SHOW_MUTE_BUTTON             = "incoming_show_mute_button"
+        /** CNAP (Calling Name Presentation): show the network-provided caller name for
+         *  unsaved numbers and save it in call history. Default ON. */
+        const val KEY_CNAP_ENABLED                          = "cnap_enabled"               // bool
         const val KEY_SHOW_ONGOING_CALL_UI_WHEN_ANSWERED    = "show_ongoing_call_ui_when_answered"
         const val KEY_SHOW_ONGOING_CALL_UI_ON_LOCKSCREEN_WHEN_ANSWERED = "show_ongoing_call_ui_on_lockscreen_when_answered"
         const val KEY_SILENCE_UNKNOWN       = "silence_unknown_callers"

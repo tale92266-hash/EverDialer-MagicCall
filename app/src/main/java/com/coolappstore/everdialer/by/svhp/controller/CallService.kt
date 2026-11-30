@@ -77,6 +77,12 @@ class CallService : InCallService() {
     private val callConnectTimes = mutableMapOf<Call, Long>()
     private val callRingStartTimes = mutableMapOf<Call, Long>()
     private val callAnsweredSet = mutableSetOf<Call>()
+    // CNAP (Calling Name Presentation): network-provided caller name captured live
+    // during an incoming call (it can arrive after onCallAdded) and saved to the
+    // call-log row at call end. Entries are removed in onCallRemoved; the tracked
+    // set is weak so a finished call never leaks even if removal is missed.
+    private val cnapByCall = mutableMapOf<Call, com.coolappstore.everdialer.by.svhp.controller.util.CnapManager.CapturedCnap>()
+    private val cnapTrackedCalls = java.util.Collections.newSetFromMap(java.util.WeakHashMap<Call, Boolean>())
     private val handledCallEndedPopups = java.util.Collections.newSetFromMap(java.util.WeakHashMap<Call, Boolean>())
     private val pendingAccountSelectionCalls = java.util.Collections.newSetFromMap(java.util.WeakHashMap<Call, Boolean>())
     private val defaultAudioAppliedForCall = java.util.Collections.newSetFromMap(java.util.WeakHashMap<Call, Boolean>())
@@ -145,6 +151,51 @@ class CallService : InCallService() {
         }
     }
 
+    // ── CNAP (Calling Name Presentation) ────────────────────────────────────────
+    private fun isIncomingCall(call: Call): Boolean {
+        if (call.state == Call.STATE_RINGING) return true
+        return try {
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+                call.details?.callDirection == Call.Details.DIRECTION_INCOMING
+            } else false
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
+    /** Capture the network-provided caller name for an incoming call, if any. Also
+     *  caches it right away (saved numbers need it too — the CNAP line under a saved
+     *  contact reads from this cache). Safe to call repeatedly: a late-arriving name
+     *  overwrites the earlier (absent) value. */
+    private fun captureCnap(call: Call) {
+        if (!com.coolappstore.everdialer.by.svhp.controller.util.CnapManager.isEnabled(prefs)) return
+        try {
+            if (call.details?.hasProperty(Call.Details.PROPERTY_CONFERENCE) == true || call.children.isNotEmpty()) return
+            val number = call.details?.handle?.schemeSpecificPart?.let { android.net.Uri.decode(it) } ?: ""
+            if (number.isBlank()) return
+            val name = com.coolappstore.everdialer.by.svhp.controller.util.CnapManager.cnapNameFor(call) ?: return
+            val callDate = call.details?.creationTimeMillis?.takeIf { it > 0 } ?: System.currentTimeMillis()
+            cnapByCall[call] = com.coolappstore.everdialer.by.svhp.controller.util.CnapManager.CapturedCnap(number, name, callDate)
+            com.coolappstore.everdialer.by.svhp.controller.util.CnapManager.putCached(this, number, name)
+        } catch (_: Throwable) {
+        }
+    }
+
+    /** Best CNAP name for a call: captured live, else the live details, else the cache. */
+    private fun cnapFor(call: Call): String? {
+        if (!com.coolappstore.everdialer.by.svhp.controller.util.CnapManager.isEnabled(prefs)) return null
+        cnapByCall[call]?.let { return it.cnapName }
+        com.coolappstore.everdialer.by.svhp.controller.util.CnapManager.cnapNameFor(call)?.let { return it }
+        val number = try {
+            call.details?.handle?.schemeSpecificPart?.let { android.net.Uri.decode(it) } ?: ""
+        } catch (_: Throwable) {
+            ""
+        }
+        if (number.isBlank()) return null
+        return com.coolappstore.everdialer.by.svhp.controller.util.CnapManager.getCached(this, number)
+    }
+    // ────────────────────────────────────────────────────────────────────────────
+
     private fun recordMissedCallDurationIfNeeded(call: Call) {
         val ringStart = callRingStartTimes.remove(call)
         val wasAnswered = callAnsweredSet.remove(call)
@@ -164,6 +215,14 @@ class CallService : InCallService() {
                 )
                 com.coolappstore.everdialer.by.svhp.controller.util.MissedCallDurationStore.updateProviderDuration(
                     this, number, ringDurationSec
+                )
+            }
+
+            // CNAP: save the network-provided name into this call's call-log row
+            // (answered, missed or rejected — all three end up here).
+            cnapByCall[call]?.let { captured ->
+                com.coolappstore.everdialer.by.svhp.controller.util.CnapManager.saveToCallLog(
+                    this, captured.number, captured.callDateMs, captured.cnapName
                 )
             }
 
@@ -789,6 +848,9 @@ class CallService : InCallService() {
             // they're built, missing this callback meant they never re-resolved the contact
             // once the number showed up — leaving the name blank even though the call log
             // (built later, once the call ends) resolved it fine. Refresh both here.
+            // CNAP can arrive after onCallAdded — capture it FIRST so the session
+            // refresh and notification rebuild below already use the new name.
+            if (cnapTrackedCalls.contains(call)) captureCnap(call)
             if (_currentCallSession.value?.call == call) {
                 _currentCallSession.value = CallSession(call, call.state)
                 updateNotification(call)
@@ -918,6 +980,8 @@ class CallService : InCallService() {
                 isMerging = false
                 syncCallSessions()
             }
+            // CNAP can arrive late — capture first so the rebuild below uses it.
+            if (cnapTrackedCalls.contains(call)) captureCnap(call)
             if (_heldCallSession.value?.call == call) {
                 _heldCallSession.value = CallSession(call, call.state)
                 updateNotification(call)
@@ -947,6 +1011,8 @@ class CallService : InCallService() {
     private val incomingCallCallback: Call.Callback = object : Call.Callback() {
         override fun onDetailsChanged(call: Call, details: Call.Details) {
             super.onDetailsChanged(call, details)
+            // CNAP can arrive late — capture first so the rebuild below uses it.
+            if (cnapTrackedCalls.contains(call)) captureCnap(call)
             if (_incomingCallSession.value?.call == call) {
                 _incomingCallSession.value = CallSession(call, call.state)
                 updateNotification(call)
@@ -984,6 +1050,8 @@ class CallService : InCallService() {
         RaiseToAnswerManager.stop(this)
         RainModeManager.onCallStateChanged(this, call)
         recordMissedCallDurationIfNeeded(call)
+        cnapByCall.remove(call)
+        cnapTrackedCalls.remove(call)
         call.unregisterCallback(callCallback)
         call.unregisterCallback(heldCallCallback)
         call.unregisterCallback(incomingCallCallback)
@@ -1223,6 +1291,14 @@ class CallService : InCallService() {
             return
         }
 
+        // CNAP: track incoming calls so a network-provided caller name arriving now
+        // or later (onDetailsChanged) is captured for the live UI, the call log and
+        // the cache. Blocked / USSD / WhatsApp calls already returned above.
+        if (isIncomingCall(call)) {
+            cnapTrackedCalls.add(call)
+            captureCnap(call)
+        }
+
         if (call.state == Call.STATE_RINGING) {
             callRingStartTimes.getOrPut(call) { System.currentTimeMillis() }
             RaiseToAnswerManager.onCallStateChanged(this, call)
@@ -1399,10 +1475,13 @@ class CallService : InCallService() {
         val hiddenIds = if (hiddenIdsRaw.isBlank()) emptySet() else hiddenIdsRaw.split(",").filter { it.isNotBlank() }.toSet()
         val isHiddenContact = contact != null && contact.id in hiddenIds
         val isConf = (call.details?.hasProperty(Call.Details.PROPERTY_CONFERENCE) == true) || call.children.isNotEmpty()
+        // CNAP: saved contact name > network-provided name > number. Hidden contacts
+        // keep showing the number when hide-names is on — CNAP included.
+        val cnapName = if (isConf) null else cnapFor(call)
         val contactName = when {
             isConf -> "Conference call"
             isHiddenContact && hideNames -> number.ifEmpty { "Unknown Number" }
-            else -> contact?.name ?: number.ifEmpty { "Unknown Number" }
+            else -> contact?.name ?: cnapName ?: number.ifEmpty { "Unknown Number" }
         }
 
         val fsi = PendingIntent.getActivity(this, 0,

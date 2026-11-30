@@ -15,6 +15,9 @@ data class CallLogEntry(
     val contactId: String?,
     val types: List<Int> = emptyList(),
     val isCallerIdName: Boolean = false,
+    /** CNAP name for a SAVED contact (§3a) — shown small under the number in Recents.
+     *  Null for unsaved numbers (there the CNAP name is already the display name). */
+    val cnapName: String? = null,
     /** 0-based SIM slot this call was made/received on, or -1 if unknown/single-SIM device. */
     val simSlot: Int = -1,
     val callIds: List<Long> = emptyList(),
