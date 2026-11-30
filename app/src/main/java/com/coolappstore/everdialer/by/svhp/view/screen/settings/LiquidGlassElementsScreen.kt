@@ -539,7 +539,7 @@ private fun EffectElementPreview(
                     )
                 }
             },
-            highlight = if (lgTest.highlight) { Highlight.Default } else null
+            highlight = if (lgTest.highlight) ({ Highlight.Default }) else null
         )
     } else {
         Modifier

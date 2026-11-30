@@ -750,7 +750,7 @@ fun BottomBar(navController: NavController) {
                             // test toggles; highlight null unless its
                             // toggle is ON.
                             effects  = { liquidGlassEffects(lgBottomNavConfig, lgTest) },
-                            highlight = if (lgTest.highlight) { Highlight.Default } else null,
+                            highlight = if (lgTest.highlight) ({ Highlight.Default }) else null,
                             shadow    = null
                         )
                     ) { pillContent() }
@@ -1202,7 +1202,7 @@ fun BottomBar(navController: NavController) {
                         // test toggles; highlight null unless its
                         // toggle is ON.
                         effects  = { liquidGlassEffects(lgBottomNavConfig, lgTest) },
-                        highlight = if (lgTest.highlight) { Highlight.Default } else null,
+                        highlight = if (lgTest.highlight) ({ Highlight.Default }) else null,
                         shadow    = null
                     )
                 ) { standardBarContent() }

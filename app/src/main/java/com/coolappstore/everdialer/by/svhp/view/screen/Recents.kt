@@ -445,7 +445,7 @@ fun RecentScreen(navController: NavController, navigator: DestinationsNavigator)
                         // test toggles; highlight null unless its
                         // toggle is ON.
                         effects = { liquidGlassEffects(lgRecentsConfig, lgTest) },
-                        highlight = if (lgTest.highlight) { Highlight.Default } else null
+                        highlight = if (lgTest.highlight) ({ Highlight.Default }) else null
                     )
                 ) { Icon(Icons.Default.Dialpad, "Dialpad") }
             } else if (useBlur) {

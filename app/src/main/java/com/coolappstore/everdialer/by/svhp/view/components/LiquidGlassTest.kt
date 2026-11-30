@@ -50,6 +50,7 @@ import androidx.compose.ui.unit.dp
 import com.coolappstore.everdialer.by.svhp.controller.util.LiquidGlassElementConfig
 import com.coolappstore.everdialer.by.svhp.controller.util.PreferenceManager
 import com.coolappstore.everdialer.by.svhp.liquidglass.Backdrop
+import com.coolappstore.everdialer.by.svhp.liquidglass.BackdropEffectScope
 import com.coolappstore.everdialer.by.svhp.liquidglass.LocalLiquidGlassBackdrop
 import com.coolappstore.everdialer.by.svhp.liquidglass.drawBackdrop
 import com.coolappstore.everdialer.by.svhp.liquidglass.effects.blur
@@ -105,7 +106,7 @@ fun rememberLiquidGlassTestEffects(): LgTestEffects {
  * settings preview) — so no glass surface can run an effect the
  * test toggles say is OFF.
  */
-fun com.coolappstore.everdialer.by.svhp.liquidglass.BackdropEffectScope.liquidGlassEffects(
+fun BackdropEffectScope.liquidGlassEffects(
     config: LiquidGlassElementConfig,
     test: LgTestEffects
 ) {
@@ -165,7 +166,7 @@ fun Modifier.liquidGlassSurface(
         effects = liquidGlassEffectBlock(config, test),
         // v14.2.11: Highlight shader runs only when the Highlight
         // test toggle is ON; null disables it entirely.
-        highlight = if (test.highlight) { Highlight.Default } else null,
+        highlight = if (test.highlight) ({ Highlight.Default }) else null,
         shadow = null,
         onDrawSurface = if (surfaceColor != null) {
             { drawRect(surfaceColor) }

@@ -3164,7 +3164,7 @@ fun DialerActionExpressive(
                         // test toggles; highlight null unless its
                         // toggle is ON.
                         effects = { liquidGlassEffects(lgCallButtonConfig, lgTest) },
-                        highlight = if (lgTest.highlight) { Highlight.Default } else null
+                        highlight = if (lgTest.highlight) ({ Highlight.Default }) else null
                     )
                     .combinedClickable(
                         onClick = wrappedOnClick,
@@ -3511,7 +3511,7 @@ fun DialPadKey(
                             // test toggles.
                             liquidGlassEffects(cfg, lgTest)
                         },
-                        highlight = if (lgTest.highlight) { Highlight.Default } else null
+                        highlight = if (lgTest.highlight) ({ Highlight.Default }) else null
                     )
                     .combinedClickable(
                         interactionSource = interactionSource,

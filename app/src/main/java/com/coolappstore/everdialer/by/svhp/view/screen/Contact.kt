@@ -247,7 +247,7 @@ fun ContactScreen(navController: NavController, navigator: DestinationsNavigator
                         // test toggles; highlight null unless its
                         // toggle is ON.
                         effects = { liquidGlassEffects(lgContactsConfig, lgTest) },
-                        highlight = if (lgTest.highlight) { Highlight.Default } else null
+                        highlight = if (lgTest.highlight) ({ Highlight.Default }) else null
                     )
                 ) { Icon(Icons.Default.PersonAdd, "Add Contact") }
             } else if (useBlur) {

@@ -1633,7 +1633,7 @@ fun RivoDropdownMenu(
                                             // highlight null unless its
                                             // toggle is ON.
                                             effects = { liquidGlassEffects(lgDropdownConfig, lgTest) },
-                                            highlight = if (lgTest.highlight) { Highlight.Plain } else null
+                                            highlight = if (lgTest.highlight) ({ Highlight.Plain }) else null
                                         ),
                                     shape = menuShape,
                                     color = Color.Black.copy(alpha = 0.25f),
