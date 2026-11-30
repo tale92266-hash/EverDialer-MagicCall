@@ -984,7 +984,10 @@ class MainActivity : FragmentActivity() {
         // real frame completing is recorded via Choreographer. If the
         // next marker shows "setcontent-done" but no "first-frame-drawn",
         // the crash was IN the first draw; if it shows "first-frame-drawn",
-        // the crash was AFTER the first frame (within the 2.5s window).
+        // the crash was AFTER the first frame. (v14.2.10: the marker is
+        // no longer cleared after 2.5s — it stays until a clean exit —
+        // so the phase log now also covers crashes much later in the
+        // session, e.g. toggle glass ON in Settings, press Back, crash.)
         try {
             com.coolappstore.everdialer.by.svhp.crash.StartupGuard.recordPhase(this, "setcontent-done")
         } catch (_: Throwable) {
@@ -1000,15 +1003,23 @@ class MainActivity : FragmentActivity() {
             }
         } catch (_: Throwable) {
         }
-        // v14.2.8 — crash-loop guard (Sam: v14.2.7 crash, no log = native
-        // crash): the startup marker was set in CrashInitProvider. Clear
-        // it once the first frame has survived — a native RenderThread
-        // crash on the first draw kills the process before this runs, so
-        // the marker stays and the next launch forces glass OFF.
-        window.decorView.postDelayed(
-            { com.coolappstore.everdialer.by.svhp.crash.StartupGuard.markFirstFrameDone(this) },
-            2500
-        )
+        // v14.2.10 — NO 2.5s delayed clear anymore (Sam's repro): the
+        // timer cleared the marker while the app was still running, so
+        // a native glass crash minutes later (toggle ON, Back, crash)
+        // left no marker and the next launch had no guard protection.
+        // The marker is now cleared only on a clean exit — onStop
+        // (backgrounded) / onDestroy (finished) — and re-armed in
+        // onResume whenever the glass master is ON.
+    }
+
+    override fun onStop() {
+        // v14.2.10 — clean backgrounding: this session ended without a
+        // crash, so clear the startup marker (see StartupGuard docs).
+        try {
+            com.coolappstore.everdialer.by.svhp.crash.StartupGuard.markCleanExit(this)
+        } catch (_: Throwable) {
+        }
+        super.onStop()
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -1526,6 +1537,13 @@ class MainActivity : FragmentActivity() {
     override fun onResume() {
         super.onResume()
         isAppInForeground = true
+        // v14.2.10 — re-arm the crash guard whenever this activity
+        // comes to the foreground with glass ON (covers recreation and
+        // return-from-another-activity after onStop cleared the marker).
+        try {
+            com.coolappstore.everdialer.by.svhp.crash.StartupGuard.rearmMarkerIfGlassOn(this)
+        } catch (_: Throwable) {
+        }
         if (AppFeatures.isPlayStore && showPlayPermissionsPage) {
             val hasBasic = ContextCompat.checkSelfPermission(this, Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED &&
                 ContextCompat.checkSelfPermission(this, Manifest.permission.READ_CALL_LOG) == PackageManager.PERMISSION_GRANTED &&

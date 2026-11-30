@@ -18,16 +18,19 @@
  * - markLaunchStarted(): called once per process, as early as possible
  *   (CrashInitProvider, then RivoApp.onCreate as backup). It writes a
  *   marker file to internal storage. If a marker from a PREVIOUS launch
- *   is still there, that launch died before its first frame completed
+ *   is still there, that launch died without a clean exit (no onStop /
+ *   onDestroy ran — most likely a native crash while in the foreground)
  *   -> the previous launch crashed natively -> force the glass master
  *   switch OFF (same "rivo_prefs" file PreferenceManager uses) and
  *   leave a marker file in the Download folder so we know the guard
  *   fired. The user can turn glass back ON from Settings; if it
  *   crashes again, the next launch forces it OFF again.
- * - markFirstFrameDone(): called from MainActivity once the first
- *   frame has survived (decorView.postDelayed 2500ms after setContent)
- *   and from onDestroy (normal exit before the delay fires). It
- *   deletes the marker, so a healthy launch never looks like a crash.
+ * - markCleanExit() (v14.2.10; markFirstFrameDone() delegates to it):
+ *   called from onStop (app backgrounded) and onDestroy (activity
+ *   finished) — the ONLY places the marker is cleared. There is no
+ *   timer anymore: a foreground native crash at any time must leave
+ *   the marker. Re-armed by rearmMarkerIfGlassOn() from onResume /
+ *   onCreate of glass-capable activities whenever glass is ON.
  *
  * Design rules (deliberate):
  * - Plain file I/O + SharedPreferences only. NO Koin, NO prefs
@@ -37,22 +40,30 @@
  *   "guard did not run", never to a crash.
  * - The marker lives in internal filesDir (no permission needed,
  *   survives process death, cleared on app-data clear/uninstall).
- * - False-positive note: if the system kills the process within the
- *   first 2.5s (low memory) the marker also stays, and the next launch
- *   forces glass OFF once. That is a safe direction (glass OFF, app
- *   opens) and the user can re-enable it.
+ * - False-positive note: if the system SIGKILLs a backgrounded
+ *   process (low memory — no onStop runs) the marker also stays,
+ *   and the next launch forces glass OFF once. That is a safe
+ *   direction (glass OFF, app opens) and the user can re-enable it.
  *
- * v14.2.9 — phase tracking (Sam's marker file, 2026-11-30): the
- * v14.2.8 first launch crashed even though the 1428 migration had
- * turned glass OFF in RivoApp.onCreate — but the old marker could
- * NOT say whether glass was really OFF at crash time, nor how far
- * startup got. Now every launch records phase milestones with
- * timestamps (provider -> app-oncreate -> migration-done -> activity-
- * oncreate -> setcontent-done -> first-frame-drawn), and the guard
- * writes the live glass state + last phase into the Download marker
- * file. The next marker will prove (a) glass ON/OFF at crash time
- * and (b) whether the crash was before or after the first frame.
- */
+ * v14.2.10 — marker lifecycle (Sam's exact repro, 2026-11-30): the
+ * 2.5s delayed clear is GONE. It was the hole: the marker was
+ * cleared 2.5s after setContent, so a native glass crash AFTER
+ * that window (user turns glass ON in Settings, presses Back,
+ * crash) left NO marker, and the next launch had no guard
+ * protection at all — Sam needed THREE launches to recover.
+ * The marker is now cleared ONLY on a clean exit — onStop
+ * (app backgrounded) or onDestroy (activity finished) — and
+ * re-armed onResume whenever the glass master is ON. A
+ * foreground native crash at ANY time therefore leaves the
+ * marker, and the very next launch forces glass OFF. A clean
+ * background/exit still clears it, so healthy sessions never
+ * look like crashes. (Known trade-off, same as before: if the
+ * system SIGKILLs a backgrounded process, no onStop runs and
+ * the next launch forces glass OFF once — safe direction.)
+ * Glass-capable activities re-arm the marker on resume/create
+ * (MainActivity, MagicCallActivity) so a recreation or a
+ * cross-activity switch cannot silently drop the protection.
+ *
 
 package com.coolappstore.everdialer.by.svhp.crash
 
@@ -189,8 +200,47 @@ object StartupGuard {
         }
     }
 
+    /**
+     * v14.2.10 — re-arms the startup marker whenever a glass-capable
+     * activity comes to the foreground with the glass master ON.
+     * Called from onResume/onCreate (MainActivity, MagicCallActivity).
+     * The provider already wrote a marker at process start; this
+     * covers the cases where it was legitimately cleared mid-process
+     * — activity recreation, or MainActivity's onStop firing when
+     * another activity (e.g. the call screen) comes up. No guard-fire
+     * check here, no Download file — just (re)write the marker so a
+     * later native crash in this session is caught. Never throws.
+     */
+    fun rearmMarkerIfGlassOn(context: Context) {
+        try {
+            val appContext = context.applicationContext
+            val sp = appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            if (!sp.getBoolean(KEY_LIQUID_GLASS, false)) return
+            val marker = File(File(appContext.filesDir, MARKER_DIR), MARKER_NAME)
+            marker.parentFile?.mkdirs()
+            FileOutputStream(marker).use { out ->
+                out.write(buildMarkerLine().toByteArray(Charsets.UTF_8))
+                out.flush()
+                out.fd.sync()
+            }
+        } catch (_: Throwable) {
+        }
+    }
+
     /** First frame survived (or normal exit): the launch was healthy. */
     fun markFirstFrameDone(context: Context) {
+        markCleanExit(context)
+    }
+
+    /**
+     * v14.2.10 — clean exit: the session ended WITHOUT a crash, so
+     * delete the marker (and the phase log, which belongs to the same
+     * launch). Called from onStop (app backgrounded) and onDestroy
+     * (activity finished). The old 2.5s delayed clear is gone — see
+     * the class comment: a timer cannot tell a healthy session from
+     * a crash that simply came later than 2.5s.
+     */
+    fun markCleanExit(context: Context) {
         try {
             val dir = File(context.applicationContext.filesDir, MARKER_DIR)
             File(dir, MARKER_NAME).delete()
@@ -222,7 +272,12 @@ object StartupGuard {
             .appendLine("Android: ${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT})")
             .appendLine("Time: $isoLocal / $isoUtc")
             .appendLine()
-            .appendLine("The previous launch ended before its first frame completed.")
+            .appendLine("The previous launch ended without a clean exit (its startup")
+            .appendLine("marker was never cleared) — most likely a NATIVE crash")
+            .appendLine("(RenderThread / GPU driver) while the app was in the")
+            .appendLine("foreground. See the phase log below for how far it got:")
+            .appendLine("first-frame-drawn present means the first frame drew")
+            .appendLine("fine and the crash came later, while glass was ON.")
             .appendLine("No Java crash log was written for it, so the crash is")
             .appendLine("almost certainly NATIVE (RenderThread / GPU driver).")
             .appendLine("Liquid Glass has been forced OFF for this launch so the")

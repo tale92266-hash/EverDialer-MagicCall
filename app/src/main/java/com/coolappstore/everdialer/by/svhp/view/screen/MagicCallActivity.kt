@@ -178,6 +178,14 @@ class MagicCallActivity : ComponentActivity() {
             finishAndRemoveTask()
             return
         }
+        // v14.2.10 — re-arm the crash guard: this screen draws glass
+        // (buttons/keypad) and MainActivity's onStop cleared the marker
+        // when this Activity came up, so a native crash here would
+        // otherwise leave no trace for the next launch.
+        try {
+            com.coolappstore.everdialer.by.svhp.crash.StartupGuard.rearmMarkerIfGlassOn(this)
+        } catch (_: Throwable) {
+        }
         // v14.2.3: the foreground service owns the session + notification —
         // make sure it is running (e.g. when returning via the banner or
         // the notification tap, or after the system killed it).
@@ -235,6 +243,14 @@ class MagicCallActivity : ComponentActivity() {
     override fun onDestroy() {
         stopRingtone()
         MagicCallAmbient.stop()
+        // v14.2.10 — clean end of the call screen: clear the crash
+        // guard marker (re-armed in onCreate); a native crash would
+        // have killed the process before this runs, so the marker
+        // staying means the next launch forces glass OFF.
+        try {
+            com.coolappstore.everdialer.by.svhp.crash.StartupGuard.markCleanExit(this)
+        } catch (_: Throwable) {
+        }
         // v14.2.3: do NOT cancel the notification and do NOT clear the
         // session here. The old code did both whenever the Activity died
         // without a clean end — which is exactly what the system does when
